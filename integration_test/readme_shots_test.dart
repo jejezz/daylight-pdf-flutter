@@ -43,8 +43,8 @@ void main() {
     final shotKey = GlobalKey();
 
     // ---- 보여 주기용 자료 ----
-    final fontBytes = (await rootBundle.load('assets/fonts/seoul_namsan_regular.ttf'));
-    final boldBytes = (await rootBundle.load('assets/fonts/seoul_namsan_bold.ttf'));
+    final fontBytes = (await rootBundle.load('assets/fonts/GowunDodum-Regular.ttf'));
+    final boldBytes = (await rootBundle.load('assets/fonts/GowunDodum-Regular.ttf'));
     final regular = pw.Font.ttf(fontBytes), bold = pw.Font.ttf(boldBytes);
     const ink = pdf.PdfColor.fromInt(0xFF1F2937), accent = pdf.PdfColor.fromInt(0xFF4C9DFF);
 

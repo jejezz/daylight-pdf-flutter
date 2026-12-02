@@ -76,7 +76,7 @@ Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z` — CI buil
 ## Credits
 
 - Rendering: [PDFium](https://pdfium.googlesource.com/pdfium/) via [pdfrx](https://pub.dev/packages/pdfrx)
-- Font: [SeoulNamsan](https://www.seoul.go.kr/seoul/font.do) (Seoul Metropolitan Government)
+- Font: [Gowun Dodum](https://github.com/yangheeryu/Gowun-Dodum) (SIL Open Font License)
 - Icons: [Icons8](https://icons8.com)
 
 ## License

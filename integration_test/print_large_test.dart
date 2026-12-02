@@ -42,7 +42,7 @@ void main() {
         bytes,
         const PrintOptions(perSheet: 4, pageNumbers: PrintPageNumbers.bottomCenter),
         limit: 12,
-        loadFont: () async => (await rootBundle.load('assets/fonts/seoul_namsan_regular.ttf')).buffer.asUint8List(),
+        loadFont: () async => (await rootBundle.load('assets/fonts/GowunDodum-Regular.ttf')).buffer.asUint8List(),
       );
       final d = await PdfDocument.openData(out, sourceName: 'o');
       try {
