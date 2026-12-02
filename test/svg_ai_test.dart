@@ -83,8 +83,8 @@ void main() {
     });
 
     test('Korean text converts when a fallback font is provided, and the loader runs once', () async {
-      final regular = File('assets/fonts/seoul_namsan_regular.ttf').readAsBytesSync();
-      final bold = File('assets/fonts/seoul_namsan_bold.ttf').readAsBytesSync();
+      final regular = File('assets/fonts/GowunDodum-Regular.ttf').readAsBytesSync();
+      final bold = File('assets/fonts/GowunDodum-Regular.ttf').readAsBytesSync();
       var loads = 0;
       final out = '${dir.path}/k.pdf';
       await SvgToPdf.convert(

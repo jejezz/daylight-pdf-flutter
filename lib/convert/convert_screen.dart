@@ -166,10 +166,10 @@ class _ConvertScreenState extends State<ConvertScreen> {
     );
   }
 
-  /// SVG 글자에 한글 등이 있을 때 쓰는 대체 글꼴 — 앱에 이미 들어 있는 SeoulNamsan.
+  /// SVG 글자에 한글 등이 있을 때 쓰는 대체 글꼴 — 앱에 이미 들어 있는 GowunDodum. 굵기는 400 하나뿐이라 bold 칸에도 같은 파일을 넣는다.
   static Future<SvgFallbackFonts> _loadFallbackFonts() async {
-    final regular = await rootBundle.load('assets/fonts/seoul_namsan_regular.ttf');
-    final bold = await rootBundle.load('assets/fonts/seoul_namsan_bold.ttf');
+    final regular = await rootBundle.load('assets/fonts/GowunDodum-Regular.ttf');
+    final bold = await rootBundle.load('assets/fonts/GowunDodum-Regular.ttf');
     return (
       regular: regular.buffer.asUint8List(regular.offsetInBytes, regular.lengthInBytes),
       bold: bold.buffer.asUint8List(bold.offsetInBytes, bold.lengthInBytes),

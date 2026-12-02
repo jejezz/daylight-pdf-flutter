@@ -97,7 +97,7 @@ void main() {
         o,
         loadFont:
             loadFont ??
-            () async => (await rootBundle.load('assets/fonts/seoul_namsan_regular.ttf')).buffer.asUint8List(),
+            () async => (await rootBundle.load('assets/fonts/GowunDodum-Regular.ttf')).buffer.asUint8List(),
       );
 
   setUpAll(() async {

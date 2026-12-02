@@ -25,7 +25,7 @@ abstract final class PrintProcessor {
 
   /// [source]는 `PdfDocument.encodePdf()`로 얻은 바이트(저장 안 한 주석 포함). [currentPage]는 1부터.
   /// [limit]를 주면 고른 쪽 중 앞의 그만큼만 만든다 (미리보기용, 소책자는 쪽 순서가 전체에 달려 있어 무시한다).
-  /// [loadFont]는 쪽 번호·워터마크 글꼴 (기본: 앱에 든 SeoulNamsan), [grayDpi]는 흑백 이미지의 해상도.
+  /// [loadFont]는 쪽 번호·워터마크 글꼴 (기본: 앱에 든 GowunDodum), [grayDpi]는 흑백 이미지의 해상도.
   static Future<Uint8List> build(
     Uint8List source,
     PrintOptions options, {

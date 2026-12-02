@@ -8,9 +8,9 @@ import 'package:pdf/widgets.dart' as pw;
 
 import 'print_options.dart';
 
-/// 쪽 번호·워터마크의 글꼴(SeoulNamsan: 한글도 나온다).
+/// 쪽 번호·워터마크의 글꼴(GowunDodum: 한글도 나온다).
 Future<Uint8List> loadStampFont() async =>
-    (await rootBundle.load('assets/fonts/seoul_namsan_regular.ttf')).buffer.asUint8List();
+    (await rootBundle.load('assets/fonts/GowunDodum-Regular.ttf')).buffer.asUint8List();
 
 /// 겹침 PDF의 한 쪽: 눈에 보이는 크기, 찍을 쪽 번호 글자(없으면 null), 가장자리 선을 두를지.
 typedef StampPage = ({double width, double height, String? number, bool border});
