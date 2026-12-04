@@ -42,6 +42,7 @@ void main() {
       l10n.defaultAppWindowsStep2,
       l10n.defaultAppWindowsStep3,
       l10n.defaultAppWindowsStep4,
+      l10n.defaultAppWindowsStep5,
     ]) {
       expect(find.text(step), findsOneWidget);
     }

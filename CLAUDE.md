@@ -26,6 +26,8 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   `windows/runner/resources/pdf_document.ico`(exe 리소스 `IDI_PDF_DOCUMENT` 102, 설치 파일 `DefaultIcon`은 `exe,-102`),
   `macos/Runner/pdf_document.icns`(Info.plist PDF 형식의 `CFBundleTypeIconFile`, Xcode 프로젝트 Resources에 포함)를 만든다. 32px 이하는 단순한 그림.
   변환용 형식(이미지·SVG·`.ai`)은 앱 아이콘 그대로다. Linux는 파일 아이콘을 테마가 정하므로 넣지 않았다.
+  함정: 사용자가 "PC에서 앱 선택"으로 exe를 직접 고르면 Windows가 `pdf_auto_file`(아이콘 없음)을 만들어 PDF가 **앱 아이콘**으로 보인다.
+  목록의 Daylight PDF(`DaylightPDF.Document`)를 골라야 PDF 아이콘이 나온다 — 설정의 기본 앱 안내 5단계(`defaultAppWindowsStep5`)가 이를 알린다.
   확인한 것: Windows 릴리스 exe에 리소스 102가 들어가 `ExtractIconEx(-102)`로 읽힘. **못 확인한 것**: macOS 빌드와 Finder 표시, 설치 후 탐색기 표시.
 
 ## 범위
