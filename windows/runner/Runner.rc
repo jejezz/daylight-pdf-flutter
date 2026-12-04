@@ -53,9 +53,6 @@ END
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
 IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
-// PDF file icon in Explorer (installer DefaultIcon ",-102").
-// Made by tool/icon/generate_document_icon.py.
-IDI_PDF_DOCUMENT        ICON                    "resources\\pdf_document.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////

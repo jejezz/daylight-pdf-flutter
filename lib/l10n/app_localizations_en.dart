@@ -1055,10 +1055,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The \"Set default\" button at the top of the page changes images and SVG too, so double-clicking a photo would open the Convert screen. To change only PDF, choose type by type.';
 
   @override
-  String get defaultAppWindowsStep5 =>
-      'Pick Daylight PDF from the list. If you use \"Choose an app on your PC\" and browse to daylight_pdf.exe instead, PDFs still open but show the app icon instead of the PDF file icon. If you already did that, pick Daylight PDF from the list again.';
-
-  @override
   String get defaultAppViewTypesLabel => 'Opens in the viewer (click to copy)';
 
   @override

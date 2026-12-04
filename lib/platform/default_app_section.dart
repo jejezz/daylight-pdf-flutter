@@ -134,7 +134,6 @@ class _WindowsGuide extends StatelessWidget {
       l10n.defaultAppWindowsStep2,
       l10n.defaultAppWindowsStep3,
       l10n.defaultAppWindowsStep4,
-      l10n.defaultAppWindowsStep5,
     ];
     Widget chips(List<String> extensions) => Wrap(
       spacing: 8,

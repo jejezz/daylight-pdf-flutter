@@ -1940,12 +1940,6 @@ abstract class AppLocalizations {
   /// **'페이지 맨 위의 \"기본값 설정\" 단추는 이미지·SVG까지 한 번에 바꿔요. 그러면 사진을 더블클릭할 때도 변환 화면이 열리니, PDF만 바꾸려면 형식마다 고르세요.'**
   String get defaultAppWindowsStep4;
 
-  /// No description provided for @defaultAppWindowsStep5.
-  ///
-  /// In ko, this message translates to:
-  /// **'Daylight PDF는 목록에서 골라요. \"PC에서 앱 선택\"으로 daylight_pdf.exe를 직접 찾아 고르면 PDF는 열리지만 파일 아이콘이 PDF 문서 아이콘이 아니라 앱 아이콘으로 보여요. 이미 그렇게 했다면 목록에서 Daylight PDF를 다시 고르세요.'**
-  String get defaultAppWindowsStep5;
-
   /// No description provided for @defaultAppViewTypesLabel.
   ///
   /// In ko, this message translates to:

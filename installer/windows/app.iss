@@ -88,7 +88,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 [Registry]
 ; ProgIDs
 Root: HKA; Subkey: "Software\Classes\{#AppProgPdf}"; ValueType: string; ValueName: ""; ValueData: "PDF Document"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\{#AppProgPdf}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},-102"
+Root: HKA; Subkey: "Software\Classes\{#AppProgPdf}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"
 Root: HKA; Subkey: "Software\Classes\{#AppProgPdf}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\{#AppProgConvert}"; ValueType: string; ValueName: ""; ValueData: "Convert to PDF"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\{#AppProgConvert}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"

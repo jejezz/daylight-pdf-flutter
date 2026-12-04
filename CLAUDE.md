@@ -21,14 +21,10 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   설정은 `assets/icon/cat.json`(hue 0 고정: 기존 앱과 20° 이상 떨어짐)이고
   `python3 tool/icon/generate_icons.py "$HOME/MyFiles/이미지/icons8-grinning-cat-1024.png"`로
   다시 만든다. 고양이 원본은 저장소에 커밋하지 않는다. 손으로 고치지 않는다.
-- **PDF 파일 아이콘**(탐색기·Finder에서 PDF 파일에 보이는 것)은 앱 아이콘과 따로다: 흰 종이 + 남색 테두리·접힌 귀 + 왼쪽으로 튀어나온
-  빨간 "PDF" 리본. `python3 tool/icon/generate_document_icon.py`가 도형만으로(글꼴 없이) 그려 `assets/icon/pdf_document_1024.png`,
-  `windows/runner/resources/pdf_document.ico`(exe 리소스 `IDI_PDF_DOCUMENT` 102, 설치 파일 `DefaultIcon`은 `exe,-102`),
-  `macos/Runner/pdf_document.icns`(Info.plist PDF 형식의 `CFBundleTypeIconFile`, Xcode 프로젝트 Resources에 포함)를 만든다. 32px 이하는 단순한 그림.
-  변환용 형식(이미지·SVG·`.ai`)은 앱 아이콘 그대로다. Linux는 파일 아이콘을 테마가 정하므로 넣지 않았다.
-  함정: 사용자가 "PC에서 앱 선택"으로 exe를 직접 고르면 Windows가 `pdf_auto_file`(아이콘 없음)을 만들어 PDF가 **앱 아이콘**으로 보인다.
-  목록의 Daylight PDF(`DaylightPDF.Document`)를 골라야 PDF 아이콘이 나온다 — 설정의 기본 앱 안내 5단계(`defaultAppWindowsStep5`)가 이를 알린다.
-  확인한 것: Windows 릴리스 exe에 리소스 102가 들어가 `ExtractIconEx(-102)`로 읽힘. **못 확인한 것**: macOS 빌드와 Finder 표시, 설치 후 탐색기 표시.
+- **PDF 파일 아이콘(탐색기에서 PDF 파일에 보이는 것)은 따로 두지 않는다** — 포기했다(2026-12-04, 되돌린 커밋 `fc6c19f`·`fa06197`).
+  ProgID `DefaultIcon`을 exe 리소스로 넣었지만, 이 PC(Windows 11)는 PDF 기본 앱으로 이 앱을 어떻게 고르든(연결 프로그램·설정 앱·다른 앱 거쳐 다시 고르기)
+  `UserChoiceLatest`에 `pdf_auto_file`을 저장했고, 탐색기는 그 경우 exe 첫 아이콘(앱 아이콘)을 쓴다. 남은 기록 지우기, `SupportedTypes`에서 `.pdf` 빼기,
+  ProgID 이름 바꾸기, AppUserModelID, 자체 서명 모두 효과가 없었다(DoveZip `.zip`은 같은 설치 구성으로 ProgID가 저장된다 — `.pdf`가 보호 확장자라 다른 듯하나 미확인).
 
 ## 범위
 
