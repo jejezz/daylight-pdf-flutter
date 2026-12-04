@@ -21,6 +21,12 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   설정은 `assets/icon/cat.json`(hue 0 고정: 기존 앱과 20° 이상 떨어짐)이고
   `python3 tool/icon/generate_icons.py "$HOME/MyFiles/이미지/icons8-grinning-cat-1024.png"`로
   다시 만든다. 고양이 원본은 저장소에 커밋하지 않는다. 손으로 고치지 않는다.
+- **PDF 파일 아이콘**(탐색기·Finder에서 PDF 파일에 보이는 것)은 앱 아이콘과 따로다: 흰 종이 + 남색 테두리·접힌 귀 + 왼쪽으로 튀어나온
+  빨간 "PDF" 리본. `python3 tool/icon/generate_document_icon.py`가 도형만으로(글꼴 없이) 그려 `assets/icon/pdf_document_1024.png`,
+  `windows/runner/resources/pdf_document.ico`(exe 리소스 `IDI_PDF_DOCUMENT` 102, 설치 파일 `DefaultIcon`은 `exe,-102`),
+  `macos/Runner/pdf_document.icns`(Info.plist PDF 형식의 `CFBundleTypeIconFile`, Xcode 프로젝트 Resources에 포함)를 만든다. 32px 이하는 단순한 그림.
+  변환용 형식(이미지·SVG·`.ai`)은 앱 아이콘 그대로다. Linux는 파일 아이콘을 테마가 정하므로 넣지 않았다.
+  확인한 것: Windows 릴리스 exe에 리소스 102가 들어가 `ExtractIconEx(-102)`로 읽힘. **못 확인한 것**: macOS 빌드와 Finder 표시, 설치 후 탐색기 표시.
 
 ## 범위
 
