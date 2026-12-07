@@ -1,4 +1,5 @@
-// 시험 구현(스파이크): 열린 PDF의 글자·그림 객체를 PDFium FFI로 읽고 고친다. 아직 화면(UI)은 없다.
+// 열린 PDF의 글자·그림 객체를 PDFium FFI로 읽고 고친다. 화면은 그림 편집과 글자 상자만 쓴다(lib/viewer/page_edit_state.dart);
+// 기존 글자 바꾸기(SetText·Refont)는 시험(edit_spike_test)에서만 쓴다.
 //
 // 모든 PDFium 호출은 pdfrx의 작업 스레드(`BackgroundWorker`)에서 한다. 글꼴 대체·파일 읽기 콜백이 그 스레드에만
 // 묶여 있어, 메인 스레드에서 쪽을 읽으면 앱이 죽을 수 있다(CLAUDE.md "PDFium 함정").
@@ -12,6 +13,8 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:pdfrx_engine/src/native/pdfium.dart' as engine;
 // ignore: implementation_imports
 import 'package:pdfrx_engine/src/native/worker.dart';
+
+import 'stamp.dart';
 
 /// PDFium `FPDF_PAGEOBJ_*` 순서(1부터)와 같다.
 enum PageObjectKind { unknown, text, path, image, shading, form }
@@ -45,7 +48,7 @@ class PageObjectInfo {
   final bool invisible;
 }
 
-/// 편집 한 건. 객체 번호는 편집 **전** [PdfiumEditor.listObjects]의 번호다.
+/// 편집 한 건. 객체 번호는 편집 **전** [PdfiumEditor.listObjects]의 번호다 (한 번에 여러 건을 줘도 밀리지 않는다).
 sealed class PageEdit {
   const PageEdit(this.pageIndex);
   final int pageIndex;
@@ -66,11 +69,11 @@ class RefontTextEdit extends PageEdit {
   final Uint8List font;
 }
 
-class AddTextEdit extends PageEdit {
-  const AddTextEdit(super.pageIndex, this.text, this.font, {required this.x, required this.y, this.size = 12});
-  final String text;
-  final Uint8List font;
-  final double x, y, size;
+/// 한 쪽짜리 PDF([pdf], [Stamp] 참고)를 폼 객체로 [matrix] 자리에 얹는다. 새 객체는 그 쪽의 맨 뒤(맨 위)가 된다.
+class StampEdit extends PageEdit {
+  const StampEdit(super.pageIndex, this.pdf, this.matrix);
+  final Uint8List pdf;
+  final Matrix matrix;
 }
 
 class RemoveObjectEdit extends PageEdit {
@@ -78,35 +81,11 @@ class RemoveObjectEdit extends PageEdit {
   final int objectIndex;
 }
 
-/// 객체를 [scale]배(자기 왼쪽 아래 기준) 하고 [dx], [dy]pt 옮긴다.
-class MoveObjectEdit extends PageEdit {
-  const MoveObjectEdit(super.pageIndex, this.objectIndex, {this.dx = 0, this.dy = 0, this.scale = 1});
+/// 객체를 PDF 원점 기준 [scale]배 한 뒤 [dx], [dy]pt 옮긴다. 객체의 자르기 경로도 함께 움직인다.
+class TransformObjectEdit extends PageEdit {
+  const TransformObjectEdit(super.pageIndex, this.objectIndex, {this.scale = 1, this.dx = 0, this.dy = 0});
   final int objectIndex;
-  final double dx, dy, scale;
-}
-
-/// 그림 객체의 내용을 바꾼다. 놓인 자리와 크기는 그대로다.
-class ReplaceImageEdit extends PageEdit {
-  const ReplaceImageEdit(super.pageIndex, this.objectIndex, this.bgra, this.width, this.height);
-  final int objectIndex;
-  final Uint8List bgra;
-  final int width, height;
-}
-
-class AddImageEdit extends PageEdit {
-  const AddImageEdit(
-    super.pageIndex,
-    this.bgra,
-    this.width,
-    this.height, {
-    required this.x,
-    required this.y,
-    required this.boxWidth,
-    required this.boxHeight,
-  });
-  final Uint8List bgra;
-  final int width, height;
-  final double x, y, boxWidth, boxHeight;
+  final double scale, dx, dy;
 }
 
 /// 문서가 편집해도 되는 것인지 판단할 재료.
@@ -223,42 +202,16 @@ void _apply(({int doc, List<PageEdit> edits}) params) {
               _check(pdfium.FPDFText_SetText(objects[edit.objectIndex], _wide(arena, edit.text)), 'SetText');
             case RefontTextEdit():
               _refont(arena, doc, page, objects[edit.objectIndex], edit);
-            case AddTextEdit():
-              final object = _newText(arena, doc, edit.text, edit.font, edit.size);
-              pdfium.FPDFPageObj_Transform(object, 1, 0, 0, 1, edit.x, edit.y);
-              pdfium.FPDFPage_InsertObject(page, object);
             case RemoveObjectEdit():
               final object = objects[edit.objectIndex];
               _check(pdfium.FPDFPage_RemoveObject(page, object), 'RemoveObject');
               pdfium.FPDFPageObj_Destroy(object);
-            case MoveObjectEdit(:final scale, :final dx, :final dy):
+            case TransformObjectEdit(:final scale, :final dx, :final dy):
               final object = objects[edit.objectIndex];
-              final box = arena<ffi.Float>(4);
-              _check(pdfium.FPDFPageObj_GetBounds(object, box, box + 1, box + 2, box + 3), 'GetBounds');
-              pdfium.FPDFPageObj_Transform(
-                object,
-                scale,
-                0,
-                0,
-                scale,
-                box[0] * (1 - scale) + dx,
-                box[1] * (1 - scale) + dy,
-              );
-            case ReplaceImageEdit():
-              _setBitmap(arena, objects[edit.objectIndex], edit.bgra, edit.width, edit.height);
-            case AddImageEdit():
-              final object = pdfium.FPDFPageObj_NewImageObj(doc);
-              _setBitmap(arena, object, edit.bgra, edit.width, edit.height);
-              final matrix = arena<FS_MATRIX>();
-              matrix.ref
-                ..a = edit.boxWidth
-                ..b = 0
-                ..c = 0
-                ..d = edit.boxHeight
-                ..e = edit.x
-                ..f = edit.y;
-              _check(pdfium.FPDFPageObj_SetMatrix(object, matrix), 'SetMatrix');
-              pdfium.FPDFPage_InsertObject(page, object);
+              pdfium.FPDFPageObj_Transform(object, scale, 0, 0, scale, dx, dy);
+              pdfium.FPDFPageObj_TransformClipPath(object, scale, 0, 0, scale, dx, dy);
+            case StampEdit():
+              _stamp(arena, doc, page, edit);
           }
         }
         _check(pdfium.FPDFPage_GenerateContent(page), 'GenerateContent');
@@ -304,16 +257,23 @@ void _refont(Arena arena, FPDF_DOCUMENT doc, FPDF_PAGE page, FPDF_PAGEOBJECT old
   pdfium.FPDFPageObj_Destroy(old);
 }
 
-void _setBitmap(Arena arena, FPDF_PAGEOBJECT image, Uint8List bgra, int width, int height) {
+void _stamp(Arena arena, FPDF_DOCUMENT doc, FPDF_PAGE page, StampEdit edit) {
   final pdfium = engine.pdfium;
-  final data = arena<ffi.Uint8>(bgra.length)..asTypedList(bgra.length).setAll(0, bgra);
-  // 4 = FPDFBitmap_BGRA
-  final bitmap = pdfium.FPDFBitmap_CreateEx(width, height, 4, data.cast(), width * 4);
-  if (bitmap == ffi.nullptr) throw StateError('PDFium CreateEx failed');
+  // 메모리에서 연 문서라 파일 읽기 콜백이 없다. 버퍼는 문서를 닫을 때까지 살아 있어야 한다(arena가 맡는다).
+  final data = arena<ffi.Uint8>(edit.pdf.length)..asTypedList(edit.pdf.length).setAll(0, edit.pdf);
+  final source = pdfium.FPDF_LoadMemDocument(data.cast(), edit.pdf.length, ffi.nullptr);
+  if (source == ffi.nullptr) throw StateError('PDFium cannot read the stamp');
   try {
-    _check(pdfium.FPDFImageObj_SetBitmap(ffi.nullptr, 0, image, bitmap), 'SetBitmap');
+    final xobject = pdfium.FPDF_NewXObjectFromPage(doc, source, 0);
+    if (xobject == ffi.nullptr) throw StateError('PDFium NewXObjectFromPage failed');
+    final form = pdfium.FPDF_NewFormObjectFromXObject(xobject);
+    pdfium.FPDF_CloseXObject(xobject);
+    if (form == ffi.nullptr) throw StateError('PDFium NewFormObjectFromXObject failed');
+    final m = edit.matrix;
+    pdfium.FPDFPageObj_Transform(form, m.a, m.b, m.c, m.d, m.e, m.f);
+    pdfium.FPDFPage_InsertObject(page, form);
   } finally {
-    pdfium.FPDFBitmap_Destroy(bitmap);
+    pdfium.FPDF_CloseDocument(source);
   }
 }
 

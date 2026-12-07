@@ -1,7 +1,7 @@
 # Daylight PDF
 
-PDF 변환, 보기, 주석(메모 포함), 페이지 조작을 한곳에서 하는 데스크톱 앱
-(macOS/Windows/Linux, Flutter). 기존 PDF의 텍스트를 직접 수정·생성하는 기능은
+PDF 변환, 보기, 주석(메모 포함), 페이지 조작, 간단한 편집(글자 상자 넣기, 그림 편집)을 한곳에서 하는 데스크톱 앱
+(macOS/Windows/Linux, Flutter). 기존 PDF의 텍스트를 직접 수정하는 기능은
 범위 밖이다. 되는 것은 전부 되게 만들고, 안 되는 것은 억지로 되게 하지 않는다.
 
 ## 공통 규약
@@ -114,11 +114,23 @@ PDFium FFI(`pdfium_dart`)로 `PdfiumAnnotations.add/read/remove`를 구현했다
 
 규칙: 좌표는 PDF 사용자 공간(원점 왼쪽 아래, pt). 색은 0xAARRGGBB이고 알파는 불투명도가 된다.
 
-## 글자·그림 편집 — 시험 구현 (`lib/engine/editing/`, 화면 없음)
+## 글자 상자·그림 편집 (`lib/engine/editing/`, `lib/viewer/page_edit_state.dart`·`edit_layer.dart`) — 데스크톱만
 
-범위에 넣을지는 아직 정하지 않았다. `PdfiumEditor`(객체 목록, 글자 바꾸기·글꼴 갈아 끼우기·추가·삭제, 객체 이동·확대, 그림 교체·추가)와
-`integration_test/edit_spike_test.dart`(`--dart-define=EDIT_PDFS=a.pdf;b.pdf`로 주면 고쳐 보고 보고서·전후 PNG를 남긴다), `tool/edit_spike/make_samples.ps1`.
-모든 PDFium 호출은 pdfrx 작업 스레드(`BackgroundWorker.compute`)에서 해 콜백 크래시를 피한다. Windows, Edge가 만든 한글 PDF와 `pdf` 패키지 PDF에서 확인한 것:
+- 되는 것: 글자 상자 추가, 그림 넣기·이동·크기(비율 유지)·바꾸기·삭제, 실행 취소(주석과 한 줄기, `AnnotationState.perform`). 고를 수 있는 것은 **원래 그림과 이번에 넣은 것**뿐이고,
+  저장 뒤 다시 열면 넣었던 글자 상자·그림(폼 객체)은 더 고를 수 없다. 수정 금지 문서는 막고 서명 문서는 경고한다.
+- 새로 넣는 것은 `pdf` 패키지로 만든 한 쪽짜리 "도장"을 폼 객체로 얹는다(`stamp.dart`): 글꼴은 GowunDodum에서 쓴 글자만(수 KB), JPEG는 재압축 없음, 시스템 글꼴·콜백 없음.
+  GowunDodum에 없는 문자(한자·이모지 등)는 말없이 빠지므로 입력창이 막는다(`missingCharacters`).
+- 삭제는 바로 없애지 않고 객체를 x+100000pt로 옮겨 두고(되돌리기), 저장·인쇄 때 `PageEditState.export`가 사본에서 실제로 뺀다(시험 PDF에서 그림 데이터가 남지 않음을 확인).
+  그래서 쪽의 객체 번호가 편집 중에 바뀌지 않는다. 새 객체는 항상 맨 끝(맨 위 층)이다.
+- 도구 안내와 편집 단추(`ToolOverlay`)는 도구 줄이 아니라 쪽 위에 띄운다(도구 줄은 960~1600에서 넘침 시험).
+- PDFium 호출은 모두 pdfrx 작업 스레드(`BackgroundWorker.compute`)에서 한다.
+- 못 시험한 것: 실제 파일 선택 창으로 그림 넣기·바꾸기, 저장 창, 회전한 쪽의 실제 화면(행렬 계산만 단위 시험), Word PDF를 화면에서 편집, macOS·Linux, 다른 뷰어에서의 표시.
+- 시험: `test/page_edit_state_test.dart`, `test/stamp_test.dart`, `integration_test/page_edit_ui_test.dart`.
+
+### 기존 글자 수정은 하지 않는 이유 (시험 결과)
+
+`integration_test/edit_spike_test.dart`(`--dart-define=EDIT_PDFS=a.pdf;b.pdf`)와 `tool/edit_spike/make_samples.ps1`로 다시 확인할 수 있다.
+다음에 해 볼 것: PDF 글꼴 이름을 읽어 PC에 설치된 같은 글꼴로 다시 쓰기.
 
 - 같은 글자를 다시 써도(쪽 내용 재작성) 화면은 픽셀까지 같았다. 그림 이동·삭제도 다른 곳을 건드리지 않았다.
 - 부분 집합 글꼴: 있던 글자로만 바꾸면 되고, 없는 글자는 빠진다(`새글 Zq7 홿` → `q`와 빈칸만).

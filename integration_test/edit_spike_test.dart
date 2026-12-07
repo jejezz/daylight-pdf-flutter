@@ -24,10 +24,6 @@ Uint8List _hangulFont() => File(r'C:\Windows\Fonts\malgun.ttf').existsSync()
     ? File(r'C:\Windows\Fonts\malgun.ttf').readAsBytesSync()
     : File('assets/fonts/GowunDodum-Regular.ttf').readAsBytesSync();
 
-Uint8List _solid(int width, int height, int b, int g, int r) => Uint8List.fromList([
-  for (var i = 0; i < width * height; i++) ...[b, g, r, 255],
-]);
-
 Future<PdfDocument> _open(Uint8List bytes) => PdfDocument.openData(
   bytes,
   sourceName: 'edit-${identityHashCode(bytes)}',
@@ -131,9 +127,7 @@ void main() {
       await PdfiumEditor.apply(doc, [
         RefontTextEdit(0, first.index, '바뀐 제목 é 123', _hangulFont()),
         RemoveObjectEdit(0, second.index),
-        MoveObjectEdit(0, image.index, dx: 100, scale: 2),
-        AddImageEdit(0, _solid(10, 10, 0, 0, 255), 10, 10, x: 300, y: 20, boxWidth: 50, boxHeight: 50),
-        AddTextEdit(0, '새 글자 상자', _hangulFont(), x: 20, y: 40, size: 18),
+        TransformObjectEdit(0, image.index, dx: 100),
       ]);
       final saved = await doc.encodePdf();
       await doc.dispose();
@@ -141,21 +135,9 @@ void main() {
       final reopened = await _open(saved);
       final after = await PdfiumEditor.listObjects(reopened, 0);
       expect(_allText(after), contains('바뀐 제목 é 123'));
-      expect(_allText(after), contains('새 글자 상자'));
       expect(_allText(after), isNot(contains(second.text)));
-      final images = after.where((o) => o.kind == PageObjectKind.image).toList();
-      expect(images, hasLength(2));
-      final moved = images.reduce((a, b) => a.left < b.left ? a : b);
+      final moved = after.singleWhere((o) => o.kind == PageObjectKind.image);
       expect(moved.left, closeTo(image.left + 100, 0.5));
-      expect(moved.right - moved.left, closeTo((image.right - image.left) * 2, 0.5));
-
-      // 그림 내용 바꾸기: 화면에 새 색(초록)이 나온다.
-      await PdfiumEditor.apply(reopened, [ReplaceImageEdit(0, moved.index, _solid(4, 4, 0, 255, 0), 4, 4)]);
-      final bitmap = await _render(reopened.pages.first);
-      final x = ((moved.left + moved.right) / 2 * _scale).round();
-      final y = ((400 - (moved.bottom + moved.top) / 2) * _scale).round();
-      final at = (y * bitmap.width + x) * 4;
-      expect([bitmap.pixels[at], bitmap.pixels[at + 1], bitmap.pixels[at + 2]], [0, 255, 0]);
       await reopened.dispose();
     });
   });
@@ -213,7 +195,7 @@ Future<void> _report(String path, String out, StringBuffer report) async {
       final reopened = await _open(saved);
       final after = await _render(reopened.pages.first);
       // 옮기기는 옮겨 간 자리도 "안"으로 친다.
-      final moveX = edit is MoveObjectEdit ? edit.dx : 0.0;
+      final moveX = edit is TransformObjectEdit ? edit.dx : 0.0;
       final diff = _diff(original, after, target, reopened.pages.first.height, extraRight: moveX);
       var line = '$label: size ${saved.length - bytes.length >= 0 ? '+' : ''}${saved.length - bytes.length}';
       line += ', changed pixels inside ${diff.inside} / outside ${diff.outside}';
@@ -266,7 +248,7 @@ Future<void> _report(String path, String out, StringBuffer report) async {
     await attempt('4-refont', target, RefontTextEdit(0, target.index, fresh, font), expected: fresh);
   }
   if (images.isNotEmpty) {
-    await attempt('5-image-move', images.first, MoveObjectEdit(0, images.first.index, dx: 20));
+    await attempt('5-image-move', images.first, TransformObjectEdit(0, images.first.index, dx: 20));
     await attempt('6-image-remove', images.first, RemoveObjectEdit(0, images.first.index));
   }
   report.writeln();

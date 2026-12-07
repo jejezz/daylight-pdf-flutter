@@ -509,10 +509,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get annotDelete => '삭제';
 
   @override
-  String get annotUnsavedTitle => '저장하지 않은 주석이 있어요';
+  String get annotUnsavedTitle => '저장하지 않은 변경이 있어요';
 
   @override
-  String get annotUnsavedBody => '저장하지 않고 나가면 이번에 단 주석이 사라져요.';
+  String get annotUnsavedBody => '저장하지 않고 나가면 이번에 바꾼 내용이 사라져요.';
 
   @override
   String get annotDiscard => '저장 안 함';
@@ -1004,7 +1004,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pagesOverwriteUnsaved =>
-      '저장하지 않은 주석이 있어 같은 이름으로 덮어쓸 수 없어요. 보기 화면에서 먼저 저장하세요.';
+      '저장하지 않은 변경이 있어 같은 이름으로 덮어쓸 수 없어요. 보기 화면에서 먼저 저장하세요.';
 
   @override
   String get settingsSectionDefaultApp => '기본 앱';
@@ -1068,5 +1068,55 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String startupFailedBody(String path) {
     return '시작하는 중에 문제가 생겼어요. 아래 기록 파일을 개발자에게 보내 주세요.\n$path';
+  }
+
+  @override
+  String get editTextBox => '글자 상자';
+
+  @override
+  String get editTextBoxTip => '글자 상자 넣기 (쪽을 클릭)';
+
+  @override
+  String get editObjects => '그림 편집';
+
+  @override
+  String get editObjectsTip => '그림 넣기·옮기기·지우기';
+
+  @override
+  String get editHintTextBox => '글자를 놓을 자리를 클릭하세요';
+
+  @override
+  String get editHintObjects => '그림이나 넣은 글자를 클릭해 고르세요';
+
+  @override
+  String get editInsertImage => '그림 넣기';
+
+  @override
+  String get editReplaceImage => '그림 바꾸기';
+
+  @override
+  String get editTextTitle => '글자 상자';
+
+  @override
+  String get editTextHint => '넣을 글자를 입력하세요';
+
+  @override
+  String get editTextSize => '글자 크기';
+
+  @override
+  String get editImageTypes => '그림 파일';
+
+  @override
+  String get editNotAllowed => '이 문서는 내용 수정이 금지되어 있어요';
+
+  @override
+  String get editSignedWarning => '전자서명이 있는 문서예요. 고쳐서 저장하면 서명이 깨집니다';
+
+  @override
+  String get editImageFailed => '그림 파일을 읽을 수 없어요';
+
+  @override
+  String editMissingGlyphs(String characters) {
+    return '글꼴에 없는 문자라 넣을 수 없어요: $characters';
   }
 }

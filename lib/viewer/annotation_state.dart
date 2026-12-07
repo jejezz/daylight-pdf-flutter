@@ -34,8 +34,22 @@ class PdfiumAnnotationBackend implements AnnotationBackend {
 /// 실행 취소가 지울 주석 하나: 그 쪽(0부터)에서 몇 번째인지.
 typedef _Placed = ({int page, int index});
 
+/// 실행 취소 기록 한 칸: 주석을 단 일이거나, 되돌리는 방법을 스스로 아는 일(그림 편집·글자 상자).
+sealed class _Step {}
+
+class _Annotations extends _Step {
+  _Annotations(this.placed);
+  final List<_Placed> placed;
+}
+
+class _Custom extends _Step {
+  _Custom(this.revert);
+  final Future<void> Function() revert;
+}
+
 /// 마우스로 쪽 위에 그려서 만드는 주석 도구 (형광펜·밑줄은 글자를 고르고 버튼으로 하므로 도구가 아니다).
-enum DrawTool { none, note, ink, rectangle, circle }
+/// [textBox](글자 상자 놓기)와 [objects](그림·글자 상자 고르고 옮기기)는 주석이 아니라 쪽 내용을 고친다.
+enum DrawTool { none, note, ink, rectangle, circle, textBox, objects }
 
 /// 보기 화면의 주석 상태: 고른 도구와 색, 저장하지 않은 변경 여부, 문서의 주석 목록.
 /// 주석은 열린 문서(메모리)에 바로 쓰이고, 파일에는 저장할 때 들어간다.
@@ -66,7 +80,7 @@ class AnnotationState extends ChangeNotifier {
   List<ReadAnnotation> _items = const [];
 
   /// 실행 취소 기록: 사용자가 한 번 한 일(형광펜 하나가 여러 줄이면 여러 주석)마다 한 칸. 마지막 칸이 먼저 취소된다.
-  final _undo = <List<_Placed>>[];
+  final _undo = <_Step>[];
 
   DrawTool get tool => _tool;
   int get color => _color;
@@ -157,7 +171,7 @@ class AnnotationState extends ChangeNotifier {
       counts[spec.pageIndex] = n + 1;
     }
     await _backend.add(document, specs);
-    _undo.add(placed);
+    _undo.add(_Annotations(placed));
     _dirty = true;
     _revision++;
     await refresh(document, pages: {for (final s in specs) s.pageIndex});
@@ -166,14 +180,14 @@ class AnnotationState extends ChangeNotifier {
   /// 목록에서 주석 하나를 지운다. 지운 주석은 실행 취소 기록에서 빼고, 같은 쪽의 뒤쪽 번호는 하나씩 당긴다.
   Future<void> remove(PdfDocument document, ReadAnnotation annotation) => _run(() async {
     await _backend.remove(document, annotation.pageIndex, annotation.index);
-    for (final step in _undo) {
+    for (final step in _undo.whereType<_Annotations>().map((s) => s.placed)) {
       step.removeWhere((p) => p.page == annotation.pageIndex && p.index == annotation.index);
       for (var i = 0; i < step.length; i++) {
         final p = step[i];
         if (p.page == annotation.pageIndex && p.index > annotation.index) step[i] = (page: p.page, index: p.index - 1);
       }
     }
-    _undo.removeWhere((step) => step.isEmpty);
+    _undo.removeWhere((s) => s is _Annotations && s.placed.isEmpty);
     _dirty = true;
     _revision++;
     await refresh(document, pages: {annotation.pageIndex});
@@ -187,10 +201,31 @@ class AnnotationState extends ChangeNotifier {
     await refresh(document, pages: {annotation.pageIndex});
   });
 
-  /// 마지막으로 한 일을 되돌린다 (그때 단 주석을 모두 지운다). 되돌릴 일이 없으면 아무것도 하지 않는다.
+  /// 주석이 아닌 편집을 한 건 한다. [action]은 되돌리는 함수를 돌려준다.
+  Future<void> perform(Future<Future<void> Function()> Function() action) => _run(() async {
+    final revert = await action();
+    _undo.add(_Custom(revert));
+    _dirty = true;
+    _revision++;
+  });
+
+  /// 마지막으로 한 일을 되돌린다 (그때 단 주석을 모두 지우거나 편집을 되돌린다). 되돌릴 일이 없으면 아무것도 하지 않는다.
   Future<void> undo(PdfDocument document) => _run(() async {
     if (_undo.isEmpty) return;
-    final step = _undo.last;
+    final last = _undo.last;
+    if (last is _Custom) {
+      try {
+        await last.revert();
+      } on Object {
+        _undo.clear();
+        rethrow;
+      }
+      _undo.removeLast();
+      _dirty = true;
+      _revision++;
+      return;
+    }
+    final step = (last as _Annotations).placed;
     // 번호가 밀리지 않게 뒤쪽 주석부터 지운다.
     final order = [...step]..sort((a, b) => a.page != b.page ? b.page - a.page : b.index - a.index);
     try {

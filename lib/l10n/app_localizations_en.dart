@@ -517,11 +517,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get annotDelete => 'Delete';
 
   @override
-  String get annotUnsavedTitle => 'You have unsaved annotations';
+  String get annotUnsavedTitle => 'You have unsaved changes';
 
   @override
   String get annotUnsavedBody =>
-      'If you leave without saving, the annotations you added are lost.';
+      'If you leave without saving, your changes are lost.';
 
   @override
   String get annotDiscard => 'Discard';
@@ -1022,7 +1022,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pagesOverwriteUnsaved =>
-      'There are unsaved annotations, so the file can\'t be overwritten. Save them in the viewer first.';
+      'There are unsaved changes, so the file can\'t be overwritten. Save them in the viewer first.';
 
   @override
   String get settingsSectionDefaultApp => 'Default app';
@@ -1087,5 +1087,57 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String startupFailedBody(String path) {
     return 'Something went wrong while starting. Please send the log file below to the developer.\n$path';
+  }
+
+  @override
+  String get editTextBox => 'Text box';
+
+  @override
+  String get editTextBoxTip => 'Add a text box (click a page)';
+
+  @override
+  String get editObjects => 'Images';
+
+  @override
+  String get editObjectsTip => 'Insert, move or delete images';
+
+  @override
+  String get editHintTextBox => 'Click where the text should start';
+
+  @override
+  String get editHintObjects => 'Click an image or a text box you added';
+
+  @override
+  String get editInsertImage => 'Insert image';
+
+  @override
+  String get editReplaceImage => 'Replace image';
+
+  @override
+  String get editTextTitle => 'Text box';
+
+  @override
+  String get editTextHint => 'Type the text';
+
+  @override
+  String get editTextSize => 'Font size';
+
+  @override
+  String get editImageTypes => 'Image files';
+
+  @override
+  String get editNotAllowed =>
+      'This document does not allow changing its content';
+
+  @override
+  String get editSignedWarning =>
+      'This document is signed. Saving changes will break the signature';
+
+  @override
+  String get editImageFailed => 'Could not read the image file';
+
+  @override
+  String editMissingGlyphs(String characters) {
+    return 'These characters are not in the font: $characters';
   }
 }

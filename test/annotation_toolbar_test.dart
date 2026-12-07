@@ -10,7 +10,12 @@ void testTouch(String description, WidgetTesterCallback callback) =>
     testWidgets(description, callback, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
 void main() {
-  Future<AnnotationState> pump(WidgetTester tester, {required double width, DrawTool tool = DrawTool.none}) async {
+  Future<AnnotationState> pump(
+    WidgetTester tester, {
+    required double width,
+    DrawTool tool = DrawTool.none,
+    bool editTools = false,
+  }) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -32,6 +37,7 @@ void main() {
             onToggleList: () {},
             onUndo: () {},
             undoShortcut: '',
+            editTools: editTools,
           ),
         ),
       ),
@@ -46,6 +52,17 @@ void main() {
         await pump(tester, width: width, tool: tool);
         expect(tester.takeException(), isNull);
       });
+    }
+  }
+
+  // 데스크톱 창은 960 아래로 줄지 않는다. 편집 단추를 넣어도 어느 너비에서도 넘치지 않아야 한다.
+  for (final width in [960.0, 1100.0, 1160.0, 1200.0, 1280.0, 1320.0, 1600.0]) {
+    for (final tool in [DrawTool.none, DrawTool.ink]) {
+      testWidgets('the desktop toolbar with edit tools fits ${width.toInt()} wide with $tool', (tester) async {
+        await pump(tester, width: width, tool: tool, editTools: true);
+        expect(tester.takeException(), isNull);
+        expect(find.byTooltip('글자 상자 넣기 (쪽을 클릭)'), findsOneWidget);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
     }
   }
 
