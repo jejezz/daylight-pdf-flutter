@@ -147,7 +147,7 @@ class _DrawLayerState extends State<DrawLayer> {
       _pdf.clear();
     });
     final pageIndex = page.pageNumber - 1;
-    if (tool == DrawTool.note) {
+    if (tool == DrawTool.note || tool == DrawTool.textBox) {
       if (moved <= _tapSlop) widget.onNote(pageIndex, points.first);
       return;
     }
@@ -180,7 +180,7 @@ class _DrawLayerState extends State<DrawLayer> {
             width: width,
           ),
         );
-      case DrawTool.note || DrawTool.none:
+      case DrawTool.note || DrawTool.none || DrawTool.textBox || DrawTool.objects:
         break;
     }
   }
@@ -199,7 +199,9 @@ class _DrawLayerState extends State<DrawLayer> {
       },
       child: MouseRegion(
         opaque: false,
-        cursor: widget.state.tool == DrawTool.note ? SystemMouseCursors.click : SystemMouseCursors.precise,
+        cursor: widget.state.tool == DrawTool.note || widget.state.tool == DrawTool.textBox
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.precise,
         // 그림만 보여 줄 뿐 입력은 가로채지 않는다: 그래야 같은 입력이 아래 뷰어에도 가서 두 손가락 이동·확대와 휠이 된다
         child: IgnorePointer(
           child: CustomPaint(
@@ -242,7 +244,7 @@ class _PreviewPainter extends CustomPainter {
         canvas.drawRect(Rect.fromPoints(points.first, points.last), paint);
       case DrawTool.circle:
         canvas.drawOval(Rect.fromPoints(points.first, points.last), paint);
-      case DrawTool.note || DrawTool.none:
+      case DrawTool.note || DrawTool.none || DrawTool.textBox || DrawTool.objects:
         break;
     }
   }

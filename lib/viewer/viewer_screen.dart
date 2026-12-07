@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -12,8 +14,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../convert/conversion_error.dart';
 import '../convert/error_text.dart';
+import '../convert/image_to_pdf.dart';
 import '../engine/annotations/annotation_specs.dart';
 import '../engine/annotations/pdfium_annotations.dart';
+import '../engine/editing/pdfium_editor.dart';
+import '../engine/editing/stamp.dart';
 import '../l10n/app_localizations.dart';
 import '../pages/page_tools_screen.dart';
 import '../platform/platform_kind.dart';
@@ -31,11 +36,14 @@ import 'annotation_toolbar.dart';
 import 'bookmarks.dart';
 import 'bookmarks_panel.dart';
 import 'draw_layer.dart';
+import 'edit_layer.dart';
 import 'link_handler.dart';
 import 'note_dialog.dart';
 import 'outline_panel.dart';
+import 'page_edit_state.dart';
 import 'password_dialog.dart';
 import 'search_bar.dart';
+import 'text_box_dialog.dart';
 import 'note_hit.dart';
 import 'text_boxes.dart';
 
@@ -56,6 +64,14 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   /// 글자 찾기. 문서가 열린 뒤에야 만들 수 있다 (`onViewerReady`).
   PdfTextSearcher? _searcher;
   final _annotations = AnnotationState();
+  late final _edits = PageEditState(_annotations);
+  final _editPreview = ValueNotifier<EditPreview?>(null);
+
+  /// 문서를 고쳐도 되는지 한 번 확인한 결과.
+  bool? _editAllowed;
+
+  /// 암호 PDF를 연 암호 (지운 객체를 빼고 저장하려면 사본을 다시 열어야 한다).
+  String? _password;
   bool _showThumbnails = true;
   bool _showSearch = false;
   _Sidebar _sidebar = _Sidebar.pages;
@@ -99,6 +115,8 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   void reacquire() {
     if (!mounted) return;
     _annotations.resetHistory();
+    _edits.reset();
+    _editAllowed = null;
     setState(() => _released = false);
   }
 
@@ -109,6 +127,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   @override
   void initState() {
     super.initState();
+    _annotations.addListener(_onToolChanged);
     _loadNoteIcon();
     _loadSidebarWidth();
     _bookmarkStore.load(widget.path).then((pages) {
@@ -158,6 +177,9 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   @override
   void dispose() {
     _searcher?.dispose();
+    _annotations.removeListener(_onToolChanged);
+    _edits.dispose();
+    _editPreview.dispose();
     _annotations.dispose();
     super.dispose();
   }
@@ -165,7 +187,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   /// 암호로 보호된 PDF의 암호를 묻는다. pdfrx는 null(취소)이나 맞는 암호가 나올 때까지 이 함수를 되풀이해서 부른다.
   Future<String?> _askPassword() async {
     if (!mounted) return null;
-    return showPasswordDialog(context, fileName: _name, wrong: _passwordAttempts++ > 0);
+    return _password = await showPasswordDialog(context, fileName: _name, wrong: _passwordAttempts++ > 0);
   }
 
   Future<void> _loadOutline(PdfDocument document) async {
@@ -292,6 +314,153 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
       if (mounted) showMessage(context, AppLocalizations.of(context).annotFailed);
     }
   }
+
+  DrawTool _lastTool = DrawTool.none;
+
+  bool get _editing => _annotations.tool == DrawTool.textBox || _annotations.tool == DrawTool.objects;
+
+  /// 편집 도구를 켜면 고쳐도 되는 문서인지 확인하고, 그림 편집을 벗어나면 선택을 푼다.
+  void _onToolChanged() {
+    final tool = _annotations.tool;
+    if (tool == _lastTool) return;
+    _lastTool = tool;
+    if (tool != DrawTool.objects) _edits.select(null);
+    if (_editing) _checkEditable();
+  }
+
+  Future<void> _checkEditable() async {
+    final document = _document;
+    if (document == null) return;
+    if (_editAllowed == null) {
+      final l10n = AppLocalizations.of(context);
+      final rights = await PdfiumEditor.editability(document);
+      if (!mounted) return;
+      _editAllowed = rights.modifyAllowed;
+      if (rights.modifyAllowed && rights.signatures > 0) showMessage(context, l10n.editSignedWarning);
+    }
+    if (_editAllowed == false && _editing) {
+      showMessage(context, AppLocalizations.of(context).editNotAllowed);
+      _annotations.toggleTool(_annotations.tool);
+    }
+  }
+
+  /// 편집 한 건을 하고, 실패하면 알린다.
+  Future<void> _edit(Future<void> Function(PdfDocument document) action) async {
+    final document = _document;
+    if (document == null || _editAllowed == false || _annotations.busy) return;
+    try {
+      await action(document);
+    } on Object catch (error, stack) {
+      debugPrint('page edit failed: $error\n$stack');
+      if (mounted) showMessage(context, AppLocalizations.of(context).annotFailed);
+    }
+  }
+
+  bool _textDialogOpen = false;
+
+  /// 글자 상자 도구로 쪽을 클릭했다: 글자를 묻고, 클릭한 곳이 왼쪽 위가 되게 놓은 뒤 옮길 수 있게 고른다.
+  Future<void> _addTextBox(int pageIndex, PdfPoint at) async {
+    final document = _document;
+    if (document == null || _textDialogOpen || _editAllowed == false) return;
+    _textDialogOpen = true;
+    final data = await rootBundle.load('assets/fonts/GowunDodum-Regular.ttf');
+    final font = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    if (!mounted) return;
+    final input = await showTextBoxDialog(context, missing: missingCharacters(font));
+    _textDialogOpen = false;
+    if (input == null || !mounted) return;
+    final page = document.pages[pageIndex];
+    final turns = page.rotation.index;
+    await _edit((document) async {
+      // 화면 오른쪽 끝까지 남은 폭에서 줄을 바꾼다.
+      final axes = screenAxes(turns);
+      final fromLeft = axes.rx > 0 ? at.x : axes.rx < 0 ? page.width - at.x : axes.ry > 0 ? at.y : page.width - at.y;
+      final stamp = await textStamp(
+        input.text,
+        font: font,
+        size: input.size,
+        color: input.color,
+        maxWidth: math.max(page.width - fromLeft - 8, input.size * 4),
+      );
+      await _edits.add(document, pageIndex, stamp, x: at.x, y: at.y, quarterTurns: turns);
+    });
+    if (mounted && _annotations.tool == DrawTool.textBox) {
+      final added = _edits.selected;
+      _annotations.toggleTool(DrawTool.objects);
+      _edits.select(added);
+    }
+  }
+
+  /// 그림 파일을 고르게 한다. 읽을 수 없으면 알리고 null.
+  Future<({Uint8List bytes, int width, int height})?> _pickImage() async {
+    final l10n = AppLocalizations.of(context);
+    final file = await openFile(
+      acceptedTypeGroups: [
+        XTypeGroup(label: l10n.editImageTypes, extensions: ImageToPdf.extensions.toList()),
+      ],
+    );
+    if (file == null) return null;
+    final bytes = await file.readAsBytes();
+    final size = imagePixelSize(bytes);
+    if (size == null) {
+      if (mounted) showMessage(context, l10n.editImageFailed);
+      return null;
+    }
+    return (bytes: bytes, width: size.width, height: size.height);
+  }
+
+  /// 지금 보는 쪽 가운데에 그림을 넣는다.
+  Future<void> _insertImage() async {
+    final image = await _pickImage();
+    final document = _document;
+    if (image == null || document == null || !mounted) return;
+    final pageIndex = (_controller.pageNumber ?? 1) - 1;
+    final page = document.pages[pageIndex];
+    final turns = page.rotation.index;
+    // 1px = 1pt에서 시작해 쪽의 60%를 넘으면 줄인다. (page.width/height는 화면에 보이는 방향의 크기)
+    final scale = [1.0, page.width * 0.6 / image.width, page.height * 0.6 / image.height].reduce(math.min);
+    final width = image.width * scale, height = image.height * scale;
+    // 쪽의 PDF 좌표 가운데에 놓는다: 왼쪽 위 = 가운데 - 오른쪽*폭/2 + 위*높이/2.
+    final odd = turns.isOdd;
+    final cx = (odd ? page.height : page.width) / 2, cy = (odd ? page.width : page.height) / 2;
+    final axes = screenAxes(turns);
+    await _edit((document) async {
+      final stamp = await imageStamp(image.bytes, width: width, height: height);
+      await _edits.add(
+        document,
+        pageIndex,
+        stamp,
+        x: cx - axes.rx * width / 2 + axes.ux * height / 2,
+        y: cy - axes.ry * width / 2 + axes.uy * height / 2,
+        quarterTurns: turns,
+      );
+    });
+  }
+
+  /// 고른 그림을 다른 파일로 바꾼다: 같은 왼쪽 위에서, 원래 자리에 들어가는 크기로.
+  Future<void> _replaceImage() async {
+    final old = _edits.selectedObject;
+    final ref = _edits.selected;
+    if (old == null || ref == null) return;
+    final image = await _pickImage();
+    final document = _document;
+    if (image == null || document == null || !mounted) return;
+    final turns = document.pages[ref.page].rotation.index;
+    final boxWidth = turns.isOdd ? old.top - old.bottom : old.right - old.left;
+    final boxHeight = turns.isOdd ? old.right - old.left : old.top - old.bottom;
+    final scale = math.min(boxWidth / image.width, boxHeight / image.height);
+    final corner = screenCorners(old, turns);
+    await _edit((document) async {
+      final stamp = await imageStamp(image.bytes, width: image.width * scale, height: image.height * scale);
+      _edits.select(ref);
+      await _edits.replaceSelected(document, stamp, x: corner.ax, y: corner.ay, quarterTurns: turns);
+    });
+  }
+
+  Future<void> _deleteSelected() => _edit(_edits.deleteSelected);
+
+  /// 저장·인쇄할 PDF (지운 객체는 빠진다).
+  Future<Uint8List> _exportBytes(PdfDocument document) => _edits.export(document, password: _password);
 
   /// 메모 도구가 켜진 채 쓰는 도구는 끈다. 메모는 하나씩 입력하는 것이라, 놓고 나면 곧바로 아이콘에 마우스를 올리거나
   /// 눌러 내용을 볼 수 있어야 한다 (도구가 켜져 있으면 입력 층이 아이콘을 덮는다).
@@ -424,7 +593,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
     if (document == null || _annotations.busy) return;
     final l10n = AppLocalizations.of(context);
     try {
-      final bytes = await document.encodePdf();
+      final bytes = await _exportBytes(document);
       if (!mounted) return;
       await showPrintDialog(
         context,
@@ -442,7 +611,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   Future<bool> _saveMobile(PdfDocument document) async {
     final l10n = AppLocalizations.of(context);
     try {
-      final bytes = await document.encodePdf();
+      final bytes = await _exportBytes(document);
       final fileName = '${p.basenameWithoutExtension(widget.path)}-annotated.pdf';
       final saved = await FilePicker.saveFile(
         dialogTitle: l10n.annotSave,
@@ -475,7 +644,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
     );
     if (target == null || !mounted) return false;
     try {
-      final bytes = await document.encodePdf();
+      final bytes = await _exportBytes(document);
       final temp = File('$target.tmp')..writeAsBytesSync(bytes, flush: true);
       temp.renameSync(target);
     } on FileSystemException {
@@ -518,7 +687,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
-      listenable: _annotations,
+      listenable: Listenable.merge([_annotations, _edits]),
       builder: (context, _) => PopScope(
         canPop: _allowPop || !_annotations.dirty,
         onPopInvokedWithResult: (didPop, _) {
@@ -530,6 +699,12 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
             SingleActivator(LogicalKeyboardKey.keyP, meta: _isMac, control: !_isMac): _print,
             SingleActivator(LogicalKeyboardKey.keyF, meta: _isMac, control: !_isMac): _toggleSearch,
             SingleActivator(LogicalKeyboardKey.keyD, meta: _isMac, control: !_isMac): _toggleBookmark,
+            // 고른 것이 있을 때만 잡는다 (검색칸의 지우기 키를 빼앗지 않게).
+            if (_edits.selected != null) ...{
+              const SingleActivator(LogicalKeyboardKey.delete): _deleteSelected,
+              const SingleActivator(LogicalKeyboardKey.backspace): _deleteSelected,
+              const SingleActivator(LogicalKeyboardKey.escape): () => _edits.select(null),
+            },
           },
           child: Focus(
             autofocus: true,
@@ -627,6 +802,8 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
                           onToggleList: () => setState(() => _showList = !_showList),
                           onUndo: _undo,
                           undoShortcut: _isMac ? '⌘Z' : 'Ctrl+Z',
+                          // 쪽 내용 편집은 데스크톱에서만 한다.
+                          editTools: !isMobilePlatform,
                         ),
                         const Divider(height: 1),
                         if (_showSearch && _searcher != null)
@@ -775,7 +952,23 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
                       ? {PointerDeviceKind.touch}
                       : null,
                   textSelectionParams: PdfTextSelectionParams(enabled: !_annotations.drawing),
-                  pageOverlaysBuilder: (context, pageRect, page) => _noteHotspots(pageRect, page),
+                  pageOverlaysBuilder: (context, pageRect, page) {
+                    if (_annotations.tool != DrawTool.objects) return _noteHotspots(pageRect, page);
+                    final document = _document;
+                    if (document != null && !_edits.loaded(page.pageNumber - 1)) {
+                      // 그리는 중에는 상태를 바꿀 수 없으니 프레임이 끝난 뒤에 읽는다.
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _edits.load(document, page.pageNumber - 1);
+                      });
+                    }
+                    return editOutlines(
+                      state: _edits,
+                      preview: _editPreview,
+                      page: page,
+                      size: pageRect.size,
+                      color: scheme.primary,
+                    );
+                  },
                   // 링크: 위에 올리면 손가락 커서, 누르면 이동·열기. 그리는 도구가 켜져 있으면 끈다
                   // (그리기 층이 입력을 아래로도 흘려보내므로, 그리다가 링크가 눌리지 않게).
                   linkHandlerParams: _annotations.drawing
@@ -800,13 +993,40 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
                   },
                 ),
               ),
-              if (_annotations.drawing)
+              if (_annotations.tool == DrawTool.objects)
+                Positioned.fill(
+                  child: EditLayer(
+                    controller: _controller,
+                    state: _edits,
+                    preview: _editPreview,
+                    onTransform: (scale, dx, dy) =>
+                        _edit((document) => _edits.transform(document, scale: scale, dx: dx, dy: dy)),
+                  ),
+                )
+              else if (_annotations.drawing)
                 Positioned.fill(
                   child: DrawLayer(
                     controller: _controller,
                     state: _annotations,
                     onAdd: (spec) => _add([spec]),
-                    onNote: _addNote,
+                    // 글자 상자는 메모처럼 클릭한 자리만 받는다.
+                    onNote: _annotations.tool == DrawTool.textBox ? _addTextBox : _addNote,
+                  ),
+                ),
+              if (!isMobilePlatform)
+                Positioned(
+                  top: AppSpacing.sm,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: ToolOverlay(
+                      state: _annotations,
+                      editActions: EditActions(
+                        insertImage: _insertImage,
+                        replaceImage: _edits.selectedIsImage ? _replaceImage : null,
+                        delete: _edits.selected == null ? null : _deleteSelected,
+                      ),
+                    ),
                   ),
                 ),
             ],
