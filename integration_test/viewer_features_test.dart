@@ -104,9 +104,9 @@ void main() {
     final path = await makeTextPdf();
     await pumpViewer(tester, path);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyDownEvent(Platform.isMacOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyUpEvent(Platform.isMacOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byIcon(Icons.search_rounded), findsWidgets);
     expect(find.text('PDF 안에서 찾기'), findsOneWidget, reason: 'search bar is open');
