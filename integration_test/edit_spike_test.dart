@@ -234,6 +234,27 @@ Future<void> _report(String path, String out, StringBuffer report) async {
     }
   }
 
+  // 글자 객체마다 같은 글자를 다시 써 본다. 글자가 같게 읽혀도 모양이 깨질 수 있어 화면을 비교한다.
+  final broken = <String, int>{}, total = <String, int>{};
+  for (final target in objects.where((o) => o.kind == PageObjectKind.text && o.text.trim().isNotEmpty)) {
+    final doc = await _open(bytes);
+    await PdfiumEditor.apply(doc, [SetTextEdit(0, target.index, target.text)]);
+    final reopened = await _open(await doc.encodePdf());
+    final after = await _render(reopened.pages.first);
+    final diff = _diff(original, after, target, reopened.pages.first.height);
+    total.update(target.fontName, (n) => n + 1, ifAbsent: () => 1);
+    if (diff.inside + diff.outside > 0) {
+      broken.update(target.fontName, (n) => n + 1, ifAbsent: () => 1);
+      report.writeln('  rewrite changes #${target.index} "${target.text}": ${diff.inside} / ${diff.outside}');
+      _savePng(after, p.join(out, '$name-rewrite-${target.index}.png'));
+    }
+    await reopened.dispose();
+    await doc.dispose();
+  }
+  for (final font in total.keys) {
+    report.writeln('0-rewrite-each $font: ${broken[font] ?? 0} of ${total[font]} changed');
+  }
+
   if (texts.isNotEmpty) {
     final target = texts.first;
     final reversed = String.fromCharCodes(target.text.runes.toList().reversed);

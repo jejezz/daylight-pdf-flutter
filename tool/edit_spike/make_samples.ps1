@@ -1,6 +1,7 @@
 # Builds sample PDFs for the editing spike with the PDF producers installed on this PC (Word, Edge).
 #   powershell -File tool/edit_spike/make_samples.ps1 -Out <folder>
-# Word automation can hang without any window (seen on this PC); pass -NoWord then and export from Word by hand.
+# Word is shown briefly and saves with SaveAs2: hidden ExportAsFixedFormat hung without any window on this PC.
+# -NoWord skips it.
 # Keep this file ASCII: Windows PowerShell 5.1 reads BOM-less scripts with the system code page.
 param([Parameter(Mandatory)][string]$Out, [switch]$NoWord)
 $ErrorActionPreference = 'Stop'
@@ -35,7 +36,8 @@ $html = Join-Path $Out 'page.html'
 
 if (-not $NoWord) { try {
   $word = New-Object -ComObject Word.Application
-  $word.Visible = $false
+  $word.Visible = $true
+  $word.DisplayAlerts = 0
   $doc = $word.Documents.Add()
   $sel = $word.Selection
   $sel.Font.Name = 'Malgun Gothic'
@@ -46,7 +48,7 @@ if (-not $NoWord) { try {
   $sel.TypeParagraph()
   $sel.Font.Name = 'Times New Roman'
   $sel.TypeText('Plain English paragraph set in Times New Roman, AVATAR Wave To.')
-  $doc.ExportAsFixedFormat((Join-Path $Out 'word.pdf'), 17)
+  $doc.SaveAs2([string](Join-Path $Out 'word.pdf'), 17)
   $doc.Close($false)
   $word.Quit()
   'word.pdf ok'
