@@ -114,6 +114,19 @@ PDFium FFI(`pdfium_dart`)로 `PdfiumAnnotations.add/read/remove`를 구현했다
 
 규칙: 좌표는 PDF 사용자 공간(원점 왼쪽 아래, pt). 색은 0xAARRGGBB이고 알파는 불투명도가 된다.
 
+## 글자·그림 편집 — 시험 구현 (`lib/engine/editing/`, 화면 없음)
+
+범위에 넣을지는 아직 정하지 않았다. `PdfiumEditor`(객체 목록, 글자 바꾸기·글꼴 갈아 끼우기·추가·삭제, 객체 이동·확대, 그림 교체·추가)와
+`integration_test/edit_spike_test.dart`(`--dart-define=EDIT_PDFS=a.pdf;b.pdf`로 주면 고쳐 보고 보고서·전후 PNG를 남긴다), `tool/edit_spike/make_samples.ps1`.
+모든 PDFium 호출은 pdfrx 작업 스레드(`BackgroundWorker.compute`)에서 해 콜백 크래시를 피한다. Windows, Edge가 만든 한글 PDF와 `pdf` 패키지 PDF에서 확인한 것:
+
+- 같은 글자를 다시 써도(쪽 내용 재작성) 화면은 픽셀까지 같았다. 그림 이동·삭제도 다른 곳을 건드리지 않았다.
+- 부분 집합 글꼴: 있던 글자로만 바꾸면 되고, 없는 글자는 빠진다(`새글 Zq7 홿` → `q`와 빈칸만).
+- 글꼴 갈아 끼우기는 되지만 맑은 고딕 전체가 들어가 7.6MB 늘었고, 새 객체는 그리는 순서가 맨 뒤로 간다.
+- 한 줄이 여러 객체로 쪼개져 있다(커닝: "quar"·"t"·"er"). 줄 편집은 조각을 묶어야 한다.
+- 폼 XObject 안의 글자(Edge의 투명도·그라디언트 문단)는 목록에 나오지 않아 고칠 수 없다.
+- 못 한 것: Word·한글이 만든 PDF(Word 자동화가 멈춤), 회전한 쪽, macOS·Linux, 다른 뷰어에서의 표시.
+
 ## 보기 기능 (`lib/viewer/`)
 
 - **글자 검색(⌘F / Ctrl+F)**: `ViewerSearchBar`가 pdfrx `PdfTextSearcher`를 쓴다. 찾기는 입력 0.5초 뒤 시작, Enter/Shift+Enter(또는 단추)로 이동, Esc로 닫는다.
