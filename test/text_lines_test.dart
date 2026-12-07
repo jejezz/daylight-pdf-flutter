@@ -61,6 +61,39 @@ void main() {
       expect(lines.map((l) => l.text), ['Title', 'small']);
     });
 
+    PageObjectInfo form(int index, List<PageObjectInfo> children) => PageObjectInfo(
+      index: index,
+      kind: PageObjectKind.form,
+      left: 0,
+      bottom: 0,
+      right: 500,
+      top: 800,
+      children: children,
+    );
+
+    test('a form holding one line of text (an edited line) is one line, removed as a whole', () {
+      final lines = textLines(0, [
+        piece(0, 'Body', 100, 600, 24),
+        form(1, [piece(0, 'Edited', 100, 700, 36, font: 'MalgunGothic'), piece(1, 'line', 140, 700, 20)]),
+      ]);
+      expect(lines.map((l) => l.text), ['Body', 'Edited line']);
+      expect(lines.last.indices, [1]);
+      expect(lines.last.fontName, 'MalgunGothic');
+      expect((lines.last.origin.e, lines.last.origin.f), (100, 700));
+    });
+
+    test('a form with several lines or with pictures is not editable as a line', () {
+      final lines = textLines(0, [
+        form(0, [piece(0, 'first', 100, 700, 24), piece(1, 'second', 100, 680, 30)]),
+        form(1, [
+          piece(0, 'caption', 100, 500, 40),
+          const PageObjectInfo(index: 1, kind: PageObjectKind.image, left: 100, bottom: 400, right: 200, top: 480),
+        ]),
+        form(2, [piece(0, 'parked', 100100, 300, 30)]),
+      ], skip: (o) => o.index == 2);
+      expect(lines, isEmpty);
+    });
+
     test('stampOnBaseline moves down by the descent along the line', () {
       final m = stampOnBaseline((a: 1, b: 0, c: 0, d: 1, e: 100, f: 700), 3);
       expect((m.e, m.f), (100, 697));

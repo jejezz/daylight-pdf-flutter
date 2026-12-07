@@ -284,6 +284,25 @@ void main() {
     expect(find.text('삭제'), findsOneWidget, reason: 'the new line is selected for moving');
     expect(await inkIn(rightOfLine), greaterThan(50), reason: 'the longer line is drawn');
     await snapshot('daylight_pdf_edit_line_changed');
+
+    // 고친 줄을 다시 고친다: 창에는 고친 글자가 채워져 있다
+    await tester.tap(find.byTooltip('기존 글자 고치기 (줄을 클릭)'));
+    await settle();
+    await click(at(60, 50));
+    await settle();
+    expect(tester.widget<TextField>(field).controller!.text, 'Original text, now changed and longer');
+    await tester.tap(field);
+    await tester.enterText(field, 'Edited twice');
+    await tester.pump();
+    await tester.tap(find.text('바꾸기'));
+    await settle();
+    expect(await inkIn(rightOfLine), 0, reason: 'the shorter line replaced the longer one');
+    await snapshot('daylight_pdf_edit_line_twice');
+
+    // 되돌리기 두 번: 긴 줄 → 원래 줄
+    await tester.tap(find.byTooltip('실행 취소 (Ctrl+Z)'));
+    await settle();
+    expect(await inkIn(rightOfLine), greaterThan(50), reason: 'undo brings back the first edit');
     await tester.tap(find.byTooltip('실행 취소 (Ctrl+Z)'));
     await settle();
     expect(await inkIn(rightOfLine), 0, reason: 'undo brings back the original line');

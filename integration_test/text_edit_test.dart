@@ -10,6 +10,8 @@ import 'package:daylight_pdf/engine/editing/stamp.dart';
 import 'package:daylight_pdf/engine/editing/text_lines.dart';
 import 'package:daylight_pdf/platform/pdf_fallback_fonts.dart';
 import 'package:daylight_pdf/platform/system_fonts.dart';
+import 'package:daylight_pdf/viewer/annotation_state.dart';
+import 'package:daylight_pdf/viewer/page_edit_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:integration_test/integration_test.dart';
@@ -192,6 +194,104 @@ void main() {
       for (final d in [before, after, same]) {
         await d.dispose();
       }
+    });
+  });
+
+  testWidgets('an edited line can be edited again, and the file keeps only the latest version', (tester) async {
+    await tester.runAsync(() async {
+      await pdfrxFlutterInitialize();
+      final malgun = File(r'C:\Windows\Fonts\malgun.ttf');
+      if (!malgun.existsSync()) return;
+      final font = malgun.readAsBytesSync();
+      final style = pw.TextStyle(font: pw.Font.ttf(font.buffer.asByteData()), fontSize: 16);
+      final original =
+          await (pw.Document()..addPage(
+                pw.Page(
+                  pageFormat: const PdfPageFormat(500, 300),
+                  margin: pw.EdgeInsets.zero,
+                  build: (_) => pw.Stack(
+                    children: [
+                      pw.Positioned(left: 40, top: 40, child: pw.Text('분기 보고서 Quarterly', style: style)),
+                      pw.Positioned(left: 40, top: 100, child: pw.Text('Second line stays', style: style)),
+                    ],
+                  ),
+                ),
+              ))
+              .save();
+      // 첫 줄 안의 한 점 (쪽 높이 300, 위에서 40pt, 16pt 글자)
+      const x = 60.0, y = 300 - 40 - 8.0;
+
+      /// [bytes]를 열어 첫 줄을 [times]번 고치고 저장한 결과.
+      Future<Uint8List> edit(Uint8List bytes, String text, {int times = 1, void Function(TextLine)? check}) async {
+        final doc = await _open(bytes);
+        try {
+          final edits = PageEditState(AnnotationState());
+          await edits.load(doc, 0);
+          for (var i = 0; i < times; i++) {
+            final line = edits.lineAt(0, x, y);
+            expect(line, isNotNull, reason: 'edit #$i: the line must be found again');
+            check?.call(line!);
+            final stamp = await lineStamp('$text $i', font: font, size: line!.size, color: line.color);
+            await edits.replaceLine(doc, line, stamp);
+          }
+          expect(edits.lines(0), hasLength(2));
+          return await edits.export(doc);
+        } finally {
+          await doc.dispose();
+        }
+      }
+
+      final first = (await _lines(original)).first;
+      void sameAsFirst(TextLine line) {
+        expect(line.size, closeTo(first.size, 0.3));
+        expect(line.origin.e, closeTo(first.origin.e, 0.5));
+        expect(line.origin.f, closeTo(first.origin.f, 0.5), reason: 'same baseline');
+        expect(
+          matchPdfFont([
+            const SystemFont(
+              path: 'malgun.ttf',
+              offset: 0,
+              collection: false,
+              family: 'Malgun Gothic',
+              fullName: 'Malgun Gothic',
+              postScript: 'MalgunGothic',
+            ),
+          ], line.fontName),
+          isNotNull,
+          reason: line.fontName,
+        );
+      }
+
+      // 한 번 열어 같은 줄을 20번 고쳐도 저장 파일에는 마지막 것만 남는다
+      final once = await edit(original, 'Edited');
+      final twenty = await edit(
+        original,
+        'Edited',
+        times: 20,
+        check: (l) {
+          if (l.indices.length == 1 && l.text.startsWith('Edited')) sameAsFirst(l);
+        },
+      );
+      final twentyLines = await _lines(twenty);
+      expect(twentyLines.map((l) => l.text), unorderedEquals(['Edited 19', 'Second line stays']));
+      // 저장 → 다시 열기 → 고치기를 되풀이해도 늘지 않는다
+      final sizes = [original.length, once.length];
+      var bytes = once;
+      for (var i = 0; i < 5; i++) {
+        bytes = await edit(bytes, 'Cycle', check: sameAsFirst);
+        sizes.add(bytes.length);
+      }
+      // ignore: avoid_print
+      print(
+        'sizes: original ${sizes[0]}, once ${sizes[1]}, twenty in one session ${twenty.length}, cycles ${sizes.skip(2)}',
+      );
+      expect((twenty.length - once.length).abs(), lessThan(3000), reason: 'old versions must not stay in the file');
+      for (final size in sizes.skip(2)) {
+        expect((size - once.length).abs(), lessThan(3000), reason: 'sizes $sizes');
+      }
+      final last = await _lines(bytes);
+      expect(last.where((l) => l.text == 'Cycle 0'), hasLength(1));
+      expect(last.any((l) => l.text.contains('Edited')), isFalse);
     });
   });
 

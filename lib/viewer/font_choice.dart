@@ -61,11 +61,17 @@ Future<FontPlan> fontPlan({String? pdfFont, required bool korean, required Strin
   FontChoice of(SystemFont? f) => f == null ? choices.first : choices.firstWhere((c) => c.system == f);
   final fallback = of(defaultSystemFont(installed));
   if (pdfFont == null) return FontPlan(choices: choices, initial: fallback);
-  final match = matchPdfFont(installed, pdfFont);
+  // 내장 고운돋움으로 넣었던 줄을 다시 고치면 그대로 고운돋움
+  final builtIn = normalizeFontName(pdfFont).startsWith('gowundodum');
+  final match = builtIn ? null : matchPdfFont(installed, pdfFont);
   return FontPlan(
     choices: choices,
-    initial: match == null ? fallback : of(match),
+    initial: builtIn
+        ? choices.first
+        : match == null
+        ? fallback
+        : of(match),
     original: pdfFont.replaceFirst(RegExp(r'^[A-Z]{6}\+'), ''),
-    originalFound: match != null,
+    originalFound: builtIn || match != null,
   );
 }
