@@ -38,6 +38,7 @@ import 'bookmarks.dart';
 import 'bookmarks_panel.dart';
 import 'draw_layer.dart';
 import 'edit_layer.dart';
+import 'clipboard_image.dart';
 import 'font_choice.dart';
 import 'link_handler.dart';
 import 'note_dialog.dart';
@@ -469,8 +470,28 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   }
 
   /// 지금 보는 쪽 가운데에 그림을 넣는다.
-  Future<void> _insertImage() async {
-    final image = await _pickImage();
+  Future<void> _insertImage() async => _placeImage(await _pickImage());
+
+  /// 클립보드의 그림(화면 캡처·복사한 그림 파일)을 지금 쪽 가운데에 넣는다.
+  Future<void> _pasteImage() async {
+    if (_document == null) return;
+    final l10n = AppLocalizations.of(context);
+    Uint8List? bytes;
+    try {
+      bytes = await readClipboardImage();
+    } on Object {
+      bytes = null;
+    }
+    if (!mounted) return;
+    final size = bytes == null ? null : imagePixelSize(bytes);
+    if (bytes == null || size == null) {
+      showMessage(context, l10n.editPasteEmpty);
+      return;
+    }
+    await _placeImage((bytes: bytes, width: size.width, height: size.height));
+  }
+
+  Future<void> _placeImage(({Uint8List bytes, int width, int height})? image) async {
     final document = _document;
     if (image == null || document == null || !mounted) return;
     final pageIndex = (_controller.pageNumber ?? 1) - 1;
@@ -764,6 +785,8 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
               const SingleActivator(LogicalKeyboardKey.backspace): _deleteSelected,
               const SingleActivator(LogicalKeyboardKey.escape): () => _edits.select(null),
             },
+            if (_annotations.tool == DrawTool.objects)
+              SingleActivator(LogicalKeyboardKey.keyV, meta: _isMac, control: !_isMac): _pasteImage,
           },
           child: Focus(
             autofocus: true,
@@ -1097,6 +1120,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
                       state: _annotations,
                       editActions: EditActions(
                         insertImage: _insertImage,
+                        pasteImage: _pasteImage,
                         replaceImage: _edits.selectedIsImage ? _replaceImage : null,
                         delete: _edits.selected == null ? null : _deleteSelected,
                       ),

@@ -122,6 +122,11 @@ PDFium FFI(`pdfium_dart`)로 `PdfiumAnnotations.add/read/remove`를 구현했다
   고른 글꼴에 없는 문자(한자·이모지 등)는 말없이 빠지므로 입력창이 막는다(`missingCharacters`).
 - 삭제는 바로 없애지 않고 객체를 x+100000pt로 옮겨 두고(되돌리기), 저장·인쇄 때 `PageEditState.export`가 사본에서 실제로 뺀다(시험 PDF에서 그림 데이터가 남지 않음을 확인).
   그래서 쪽의 객체 번호가 편집 중에 바뀌지 않는다. 새 객체는 항상 맨 끝(맨 위 층)이다.
+- **클립보드에서 붙여넣기**(그림 편집 도구에서 Ctrl+V / ⌘V, 또는 "붙여넣기" 단추): `readClipboardImage`(`lib/viewer/clipboard_image.dart`, `pasteboard` 플러그인)가
+  그림 내용(화면 캡처 등)을 먼저, 없으면 복사한 그림 파일(탐색기·Finder)을 읽어 "그림 넣기"와 같은 자리(쪽 가운데)에 넣는다. 없으면 "클립보드에 그림이 없어요".
+  PNG·JPEG는 그대로, 그 밖(Windows는 BMP)은 PNG로 바꾼다. **Windows는 투명도를 잃는다**: 플러그인이 비트맵(CF_DIB)만 읽고 알파 자리가 비어 있어 불투명으로 만든다
+  (투명 PNG를 복사하면 투명했던 곳이 검정 등으로 채워질 수 있다). 시험: `test/clipboard_image_test.dart`, `integration_test/paste_image_test.dart`(실제 클립보드를 덮어쓰므로
+  `--dart-define=CLIPBOARD=true`일 때만; 플러그인의 `writeFiles`는 클립보드를 비우지 않아 시험에서 먼저 비운다). Windows에서만 돌렸다.
 - 도구 안내와 편집 단추(`ToolOverlay`)는 도구 줄이 아니라 쪽 위에 띄운다(도구 줄은 960~1600에서 넘침 시험).
 - PDFium 호출은 모두 pdfrx 작업 스레드(`BackgroundWorker.compute`)에서 한다.
 - 못 시험한 것: 실제 파일 선택 창으로 그림 넣기·바꾸기, 저장 창, 회전한 쪽의 실제 화면(행렬 계산만 단위 시험), Word PDF를 화면에서 편집, macOS·Linux, 다른 뷰어에서의 표시.

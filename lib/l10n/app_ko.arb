@@ -701,5 +701,9 @@
   "editFontOriginal": "원래 글꼴: {name}",
   "@editFontOriginal": {"placeholders": {"name": {"type": "String"}}},
   "editFontNotInstalled": "원래 글꼴({name})이 이 컴퓨터에 없어 {fallback}(으)로 씁니다",
-  "@editFontNotInstalled": {"placeholders": {"name": {"type": "String"}, "fallback": {"type": "String"}}}
+  "@editFontNotInstalled": {"placeholders": {"name": {"type": "String"}, "fallback": {"type": "String"}}},
+  "editPasteImage": "붙여넣기",
+  "editPasteEmpty": "클립보드에 그림이 없어요",
+  "editPasteImageTip": "클립보드의 그림 붙여넣기 ({key})",
+  "@editPasteImageTip": {"placeholders": {"key": {"type": "String"}}}
 }

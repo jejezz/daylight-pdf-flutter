@@ -677,5 +677,9 @@
   "editFontOriginal": "Original font: {name}",
   "@editFontOriginal": {"placeholders": {"name": {"type": "String"}}},
   "editFontNotInstalled": "The original font ({name}) is not installed, so {fallback} is used",
-  "@editFontNotInstalled": {"placeholders": {"name": {"type": "String"}, "fallback": {"type": "String"}}}
+  "@editFontNotInstalled": {"placeholders": {"name": {"type": "String"}, "fallback": {"type": "String"}}},
+  "editPasteImage": "Paste",
+  "editPasteEmpty": "There is no image on the clipboard",
+  "editPasteImageTip": "Paste an image from the clipboard ({key})",
+  "@editPasteImageTip": {"placeholders": {"key": {"type": "String"}}}
 }

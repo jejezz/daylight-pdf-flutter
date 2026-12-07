@@ -1159,4 +1159,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String editFontNotInstalled(String name, String fallback) {
     return '원래 글꼴($name)이 이 컴퓨터에 없어 $fallback(으)로 씁니다';
   }
+
+  @override
+  String get editPasteImage => '붙여넣기';
+
+  @override
+  String get editPasteEmpty => '클립보드에 그림이 없어요';
+
+  @override
+  String editPasteImageTip(String key) {
+    return '클립보드의 그림 붙여넣기 ($key)';
+  }
 }
