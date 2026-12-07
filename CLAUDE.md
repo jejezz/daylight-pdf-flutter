@@ -1,8 +1,8 @@
 # Daylight PDF
 
-PDF 변환, 보기, 주석(메모 포함), 페이지 조작을 한곳에서 하는 데스크톱 앱
-(macOS/Windows/Linux, Flutter). 기존 PDF의 텍스트를 직접 수정·생성하는 기능은
-범위 밖이다. 되는 것은 전부 되게 만들고, 안 되는 것은 억지로 되게 하지 않는다.
+PDF 변환, 보기, 주석(메모 포함), 페이지 조작, 간단한 편집(글자 상자 넣기, 기존 글자 줄 고치기, 그림 편집)을 한곳에서 하는 데스크톱 앱
+(macOS/Windows/Linux, Flutter). 기존 글자는 줄을 통째로 새로 써서 바꾸며, PDF 속 글자를 제자리에서
+고치는(`FPDFText_SetText`) 방식은 쓰지 않는다. 되는 것은 전부 되게 만들고, 안 되는 것은 억지로 되게 하지 않는다.
 
 ## 공통 규약
 
@@ -113,6 +113,59 @@ PDFium FFI(`pdfium_dart`)로 `PdfiumAnnotations.add/read/remove`를 구현했다
 (Acrobat, 브라우저 등)에서의 표시는 시험하지 못했다.
 
 규칙: 좌표는 PDF 사용자 공간(원점 왼쪽 아래, pt). 색은 0xAARRGGBB이고 알파는 불투명도가 된다.
+
+## 글자 상자·그림 편집 (`lib/engine/editing/`, `lib/viewer/page_edit_state.dart`·`edit_layer.dart`) — 데스크톱만
+
+- 되는 것: 글자 상자 추가, 그림 넣기·이동·크기(비율 유지)·바꾸기·삭제, 실행 취소(주석과 한 줄기, `AnnotationState.perform`). 고를 수 있는 것은 **원래 그림과 이번에 넣은 것**뿐이고,
+  저장 뒤 다시 열면 넣었던 글자 상자·그림(폼 객체)은 그림 편집 도구로 더 고를 수 없다(한 줄 글자는 글자 고치기 도구로는 고칠 수 있다). 수정 금지 문서는 막고 서명 문서는 경고한다.
+- 새로 넣는 것은 `pdf` 패키지로 만든 한 쪽짜리 "도장"을 폼 객체로 얹는다(`stamp.dart`): 글꼴은 고른 글꼴(시스템 글꼴 또는 내장 GowunDodum)에서 쓴 글자만(수 KB), JPEG는 재압축 없음, PDFium 글꼴 콜백 없음.
+  고른 글꼴에 없는 문자(한자·이모지 등)는 말없이 빠지므로 입력창이 막는다(`missingCharacters`).
+- 삭제는 바로 없애지 않고 객체를 x+100000pt로 옮겨 두고(되돌리기), 저장·인쇄 때 `PageEditState.export`가 사본에서 실제로 뺀다(시험 PDF에서 그림 데이터가 남지 않음을 확인).
+  그래서 쪽의 객체 번호가 편집 중에 바뀌지 않는다. 새 객체는 항상 맨 끝(맨 위 층)이다.
+- **클립보드에서 붙여넣기**(그림 편집 도구에서 Ctrl+V / ⌘V, 또는 "붙여넣기" 단추): `readClipboardImage`(`lib/viewer/clipboard_image.dart`, `pasteboard` 플러그인)가
+  그림 내용(화면 캡처 등)을 먼저, 없으면 복사한 그림 파일(탐색기·Finder)을 읽어 "그림 넣기"와 같은 자리(쪽 가운데)에 넣는다. 없으면 "클립보드에 그림이 없어요".
+  PNG·JPEG는 그대로, 그 밖(Windows는 BMP)은 PNG로 바꾼다. **Windows는 투명도를 잃는다**: 플러그인이 비트맵(CF_DIB)만 읽고 알파 자리가 비어 있어 불투명으로 만든다
+  (투명 PNG를 복사하면 투명했던 곳이 검정 등으로 채워질 수 있다). 시험: `test/clipboard_image_test.dart`, `integration_test/paste_image_test.dart`(실제 클립보드를 덮어쓰므로
+  `--dart-define=CLIPBOARD=true`일 때만; 플러그인의 `writeFiles`는 클립보드를 비우지 않아 시험에서 먼저 비운다). Windows에서만 돌렸다.
+- 도구 안내와 편집 단추(`ToolOverlay`)는 도구 줄이 아니라 쪽 위에 띄운다(도구 줄은 960~1600에서 넘침 시험).
+- PDFium 호출은 모두 pdfrx 작업 스레드(`BackgroundWorker.compute`)에서 한다.
+- 못 시험한 것: 실제 파일 선택 창으로 그림 넣기·바꾸기, 저장 창, 회전한 쪽의 실제 화면(행렬 계산만 단위 시험), Word PDF를 화면에서 편집, macOS·Linux, 다른 뷰어에서의 표시.
+- 시험: `test/page_edit_state_test.dart`, `test/stamp_test.dart`, `integration_test/page_edit_ui_test.dart`.
+
+### 기존 글자 고치기 (`DrawTool.editText`, `text_lines.dart`, `system_fonts.dart`, `font_choice.dart`)
+
+- 방식: 줄을 클릭하면 그 줄의 조각(같은 기준선·방향·비슷한 크기, 간격 1.5×크기 이하)을 모아 `TextLine`으로 만들고, 창에 같은 글자·크기·색을 채운다.
+  바꾸면 조각을 모두 치우고(지우기와 같은 x+100000 방식) 그 줄 기준선 시작점에 `lineStamp`(한 줄 도장)를 얹는다. 한 번의 실행 취소로 되돌아가고, 넣은 줄은 그림 편집 도구로 골라져 옮길 수 있다.
+- **글꼴**: 글자 데이터를 PDF에서 꺼내지 않는다(부분 집합이라 없는 글자가 빠진다). PDF의 글꼴 **이름**(`BCDEEE+MalgunGothic`)을 읽어 이 컴퓨터에 설치된 같은 글꼴을 찾아 쓴다
+  (`matchPdfFont`: 부분 집합 접두어를 떼고 정규화 → PostScript/전체 이름 일치 → 가족 이름 + 굵기·기울임). 없으면 시스템 기본 한글 글꼴(`defaultSystemFont`: 맑은 고딕 → Apple SD Gothic Neo → 나눔고딕 → Noto Sans KR),
+  그것도 없으면 앱 내장 고운돋움. 창에 "원래 글꼴: X" 또는 "원래 글꼴(X)이 이 컴퓨터에 없어 Y(으)로 씁니다"를 보이고, 글꼴 메뉴(검색 가능)로 바꿀 수 있다. 새 글자 상자도 같은 메뉴를 쓴다(처음엔 시스템 기본 글꼴).
+- 시스템 글꼴 목록(`systemFonts`)은 글꼴 파일의 표 목록과 name 표만 읽는다(이 PC 462개, 0.2~1.8초, 처음 한 번 `Isolate.run`). glyf가 없는 CFF(.otf)·비트맵 글꼴·삽입 금지(fsType 0x2) 글꼴은 뺀다.
+  `.ttc`는 그 글꼴만 떼어 낸다(`extractFace`). `pdf` 패키지가 쓴 글자만 넣으므로 한 줄에 약 5KB 는다.
+- 글자 크기는 `fontSize`와 `fontSize × 행렬 배율` 중 객체 높이에 가까운 것(Edge는 32 × 0.75).
+- **고친 줄 다시 고치기**: 고친 줄은 글자 도장(폼 객체)이라 글자 객체가 아니다. 그래서 `listObjects`가 폼 객체 안의 객체를 한 겹 읽어(`PageObjectInfo.children`, 쪽 좌표로 바꿈)
+  글자만 들었고 정확히 한 줄인 폼을 한 줄로 본다(`indices`는 폼 번호 하나 — 다시 고치면 폼을 통째로 치운다). 저장 뒤 다시 열어도 같다(폼 안 글자의 글꼴 이름이 그대로 남아 같은 글꼴을 찾는다;
+  내장 고운돋움이면 고운돋움). 한 줄짜리 글자 상자도 이렇게 고쳐진다. 여러 줄 글자 상자·그림이 섞인 폼은 줄로 보지 않는다.
+- **용량**: 고친 줄의 옛 도장은 저장할 때 사본에서 빠지고 파일에 남지 않는다(`text_edit_test`: 원본 5.1KB → 한 번 고침 8.2KB, 한 세션에서 20번 8.4KB, 저장·다시 열기·고치기 5번 모두 8.3KB).
+  늘어나는 양은 고쳐져 있는 줄 수 × 약 3~5KB(줄마다 글꼴 조각을 따로 넣는다)이고 고친 횟수와는 상관없다.
+- **한계**: 고친 줄은 원래 PDF의 글자 간격 조정(커닝·양쪽 맞춤)을 잃어 간격이 조금 다르다(같은 글자를 다시 써도 Word·Edge 샘플에서 띄어쓰기가 좁아짐, 창에 안내). 줄 단위이고 여러 줄 문단은 줄마다 따로다.
+  다른 PC에서 열면 그 PC 글꼴로 바뀌지 않는다(이미 넣은 글자다). 글꼴 이름이 CP949 바이트로 된 PDF(굴림 이름 PDF)는 이름이 맞지 않아 기본 글꼴이 된다. 폼 객체 안 글자·저장 뒤 다시 연 도장은 줄로 나오지 않는다.
+- 시험: `test/text_lines_test.dart`(묶기·이름 맞추기), `integration_test/text_edit_test.dart`(실제 글꼴 찾기, 조각난 줄 고치기, `EDIT_PDFS`로 준 PDF 보고서 — Word·Edge 샘플 9줄 모두 맞는 글꼴),
+  `integration_test/page_edit_ui_test.dart`(화면에서 줄 클릭 → 창 → 바꾸기 → 되돌리기). Windows에서만 돌렸다. macOS·Linux 글꼴 폴더 경로는 못 시험했다.
+
+### 제자리 글자 수정(`FPDFText_SetText`)을 하지 않는 이유 (시험 결과)
+
+`integration_test/edit_spike_test.dart`(`--dart-define=EDIT_PDFS=a.pdf;b.pdf`)와 `tool/edit_spike/make_samples.ps1`로 다시 확인할 수 있다.
+다음에 해 볼 것: PDF 글꼴 이름을 읽어 PC에 설치된 같은 글꼴로 다시 쓰기.
+
+- 같은 글자를 다시 써도(쪽 내용 재작성) 화면은 픽셀까지 같았다. 그림 이동·삭제도 다른 곳을 건드리지 않았다.
+- 부분 집합 글꼴: 있던 글자로만 바꾸면 되고, 없는 글자는 빠진다(`새글 Zq7 홿` → `q`와 빈칸만).
+- 글꼴 갈아 끼우기는 되지만 맑은 고딕 전체가 들어가 7.6MB 늘었고, 새 객체는 그리는 순서가 맨 뒤로 간다.
+- 한 줄이 여러 객체로 쪼개져 있다(커닝: "quar"·"t"·"er"). 줄 편집은 조각을 묶어야 한다.
+- 폼 XObject 안의 글자(Edge의 투명도·그라디언트 문단)는 목록에 나오지 않아 고칠 수 없다.
+- **Word가 만든 PDF(Microsoft 365, `SaveAs2` PDF): 원래 글꼴로 `FPDFText_SetText`를 하면 안 된다.** 같은 글자를 다시 써도 띄어쓰기가 □가 된다
+  (글꼴 2종의 글자 객체 12개 모두 화면이 달라짐). 원인: Word의 ToUnicode가 코드 0(.notdef)과 실제 공백 코드를 모두 U+0020으로 적는데 PDFium은 0을 고른다.
+  커닝 조정도 사라진다. **글자가 같게 읽혀도 깨진 것일 수 있으니 반드시 그려서 비교한다.** 글꼴 갈아 끼우기·그림 이동·삭제는 Word PDF에서도 다른 곳을 건드리지 않았다.
+- 못 한 것: 한글(HWP)이 만든 PDF, 회전한 쪽, macOS·Linux, 다른 뷰어에서의 표시.
 
 ## 보기 기능 (`lib/viewer/`)
 

@@ -983,13 +983,13 @@ abstract class AppLocalizations {
   /// No description provided for @annotUnsavedTitle.
   ///
   /// In ko, this message translates to:
-  /// **'저장하지 않은 주석이 있어요'**
+  /// **'저장하지 않은 변경이 있어요'**
   String get annotUnsavedTitle;
 
   /// No description provided for @annotUnsavedBody.
   ///
   /// In ko, this message translates to:
-  /// **'저장하지 않고 나가면 이번에 단 주석이 사라져요.'**
+  /// **'저장하지 않고 나가면 이번에 바꾼 내용이 사라져요.'**
   String get annotUnsavedBody;
 
   /// No description provided for @annotDiscard.
@@ -1889,7 +1889,7 @@ abstract class AppLocalizations {
   /// No description provided for @pagesOverwriteUnsaved.
   ///
   /// In ko, this message translates to:
-  /// **'저장하지 않은 주석이 있어 같은 이름으로 덮어쓸 수 없어요. 보기 화면에서 먼저 저장하세요.'**
+  /// **'저장하지 않은 변경이 있어 같은 이름으로 덮어쓸 수 없어요. 보기 화면에서 먼저 저장하세요.'**
   String get pagesOverwriteUnsaved;
 
   /// No description provided for @settingsSectionDefaultApp.
@@ -1993,6 +1993,192 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'시작하는 중에 문제가 생겼어요. 아래 기록 파일을 개발자에게 보내 주세요.\n{path}'**
   String startupFailedBody(String path);
+
+  /// No description provided for @editTextBox.
+  ///
+  /// In ko, this message translates to:
+  /// **'글자 상자'**
+  String get editTextBox;
+
+  /// No description provided for @editTextBoxTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'글자 상자 넣기 (쪽을 클릭)'**
+  String get editTextBoxTip;
+
+  /// No description provided for @editObjects.
+  ///
+  /// In ko, this message translates to:
+  /// **'그림 편집'**
+  String get editObjects;
+
+  /// No description provided for @editObjectsTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'그림 넣기·옮기기·지우기'**
+  String get editObjectsTip;
+
+  /// No description provided for @editHintTextBox.
+  ///
+  /// In ko, this message translates to:
+  /// **'글자를 놓을 자리를 클릭하세요'**
+  String get editHintTextBox;
+
+  /// No description provided for @editHintObjects.
+  ///
+  /// In ko, this message translates to:
+  /// **'그림이나 넣은 글자를 클릭해 고르세요'**
+  String get editHintObjects;
+
+  /// No description provided for @editInsertImage.
+  ///
+  /// In ko, this message translates to:
+  /// **'그림 넣기'**
+  String get editInsertImage;
+
+  /// No description provided for @editReplaceImage.
+  ///
+  /// In ko, this message translates to:
+  /// **'그림 바꾸기'**
+  String get editReplaceImage;
+
+  /// No description provided for @editTextTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'글자 상자'**
+  String get editTextTitle;
+
+  /// No description provided for @editTextHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'넣을 글자를 입력하세요'**
+  String get editTextHint;
+
+  /// No description provided for @editTextSize.
+  ///
+  /// In ko, this message translates to:
+  /// **'글자 크기'**
+  String get editTextSize;
+
+  /// No description provided for @editImageTypes.
+  ///
+  /// In ko, this message translates to:
+  /// **'그림 파일'**
+  String get editImageTypes;
+
+  /// No description provided for @editNotAllowed.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 문서는 내용 수정이 금지되어 있어요'**
+  String get editNotAllowed;
+
+  /// No description provided for @editSignedWarning.
+  ///
+  /// In ko, this message translates to:
+  /// **'전자서명이 있는 문서예요. 고쳐서 저장하면 서명이 깨집니다'**
+  String get editSignedWarning;
+
+  /// No description provided for @editImageFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'그림 파일을 읽을 수 없어요'**
+  String get editImageFailed;
+
+  /// No description provided for @editMissingGlyphs.
+  ///
+  /// In ko, this message translates to:
+  /// **'글꼴에 없는 문자라 넣을 수 없어요: {characters}'**
+  String editMissingGlyphs(String characters);
+
+  /// No description provided for @editLine.
+  ///
+  /// In ko, this message translates to:
+  /// **'글자 고치기'**
+  String get editLine;
+
+  /// No description provided for @editLineTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'기존 글자 고치기 (줄을 클릭)'**
+  String get editLineTip;
+
+  /// No description provided for @editHintLine.
+  ///
+  /// In ko, this message translates to:
+  /// **'고칠 줄을 클릭하세요'**
+  String get editHintLine;
+
+  /// No description provided for @editLineTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'글자 고치기'**
+  String get editLineTitle;
+
+  /// No description provided for @editApply.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꾸기'**
+  String get editApply;
+
+  /// No description provided for @editFont.
+  ///
+  /// In ko, this message translates to:
+  /// **'글꼴'**
+  String get editFont;
+
+  /// No description provided for @editFontBuiltIn.
+  ///
+  /// In ko, this message translates to:
+  /// **'고운돋움 (앱 내장)'**
+  String get editFontBuiltIn;
+
+  /// No description provided for @editFontFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 글꼴을 읽을 수 없어요. 다른 글꼴을 고르세요'**
+  String get editFontFailed;
+
+  /// No description provided for @editNoLine.
+  ///
+  /// In ko, this message translates to:
+  /// **'여기에는 고칠 수 있는 글자가 없어요'**
+  String get editNoLine;
+
+  /// No description provided for @editLineNote.
+  ///
+  /// In ko, this message translates to:
+  /// **'고친 줄은 글자 간격이 원래와 조금 다를 수 있어요'**
+  String get editLineNote;
+
+  /// No description provided for @editFontOriginal.
+  ///
+  /// In ko, this message translates to:
+  /// **'원래 글꼴: {name}'**
+  String editFontOriginal(String name);
+
+  /// No description provided for @editFontNotInstalled.
+  ///
+  /// In ko, this message translates to:
+  /// **'원래 글꼴({name})이 이 컴퓨터에 없어 {fallback}(으)로 씁니다'**
+  String editFontNotInstalled(String name, String fallback);
+
+  /// No description provided for @editPasteImage.
+  ///
+  /// In ko, this message translates to:
+  /// **'붙여넣기'**
+  String get editPasteImage;
+
+  /// No description provided for @editPasteEmpty.
+  ///
+  /// In ko, this message translates to:
+  /// **'클립보드에 그림이 없어요'**
+  String get editPasteEmpty;
+
+  /// No description provided for @editPasteImageTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'클립보드의 그림 붙여넣기 ({key})'**
+  String editPasteImageTip(String key);
 }
 
 class _AppLocalizationsDelegate

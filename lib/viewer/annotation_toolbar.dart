@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -19,6 +20,7 @@ class AnnotationToolbar extends StatelessWidget {
     required this.onToggleList,
     required this.onUndo,
     required this.undoShortcut,
+    this.editTools = false,
   });
 
   final AnnotationState state;
@@ -31,6 +33,9 @@ class AnnotationToolbar extends StatelessWidget {
   /// 툴팁에 보여 줄 단축키 글자 (⌘Z / Ctrl+Z).
   final String undoShortcut;
 
+  /// 글자 상자·그림 편집 단추를 둘지 (데스크톱만).
+  final bool editTools;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -38,26 +43,22 @@ class AnnotationToolbar extends StatelessWidget {
       builder: (context, constraints) {
         final touch = isMobilePlatform;
         // 손가락용은 단추가 커서 더 넓어야 글자가 들어간다
-        final compact = constraints.maxWidth < (touch ? 1280 : 1040);
+        final compact = constraints.maxWidth < (touch ? 1280 : (editTools ? 1160 : 1040));
+        // 편집 단추의 글자는 자리가 넉넉할 때만 (좁은 창에서 다른 도구 이름이 먼저 보이게)
+        final editCompact = constraints.maxWidth < 1440;
         return ListenableBuilder(
           listenable: state,
           builder: (context, _) {
-            Widget tool(DrawTool t, IconData icon, String label, String tip) => ToolChip(
+            Widget tool(DrawTool t, IconData icon, String label, String tip, {bool? narrow}) => ToolChip(
               icon: icon,
               label: label,
               tooltip: tip,
-              compact: compact,
+              compact: narrow ?? compact,
               touch: touch,
               selected: state.tool == t,
               onPressed: () => state.toggleTool(t),
             );
-            final hint = switch (state.tool) {
-              DrawTool.note => touch ? l10n.annotHintNoteTouch : l10n.annotHintNote,
-              DrawTool.ink =>
-                touch ? (state.fingerDraws ? l10n.annotHintInkFinger : l10n.annotHintInkPen) : l10n.annotHintInk,
-              DrawTool.rectangle || DrawTool.circle => touch ? l10n.annotHintShapeTouch : l10n.annotHintShape,
-              DrawTool.none => null,
-            };
+            final hint = toolHint(l10n, state, touch: touch);
             final drawsLines =
                 state.tool == DrawTool.ink || state.tool == DrawTool.rectangle || state.tool == DrawTool.circle;
             // 도구 단추들 (안내 문구와 주석 목록 단추는 따로 놓는다)
@@ -84,6 +85,24 @@ class AnnotationToolbar extends StatelessWidget {
               tool(DrawTool.rectangle, Icons.crop_square_rounded, l10n.annotTypeRectangle, l10n.annotRectangle),
               tool(DrawTool.circle, Icons.circle_outlined, l10n.annotTypeCircle, l10n.annotCircle),
               const _Gap(),
+              if (editTools) ...[
+                tool(DrawTool.editText, Icons.edit_note_rounded, l10n.editLine, l10n.editLineTip, narrow: editCompact),
+                tool(
+                  DrawTool.textBox,
+                  Icons.text_fields_rounded,
+                  l10n.editTextBox,
+                  l10n.editTextBoxTip,
+                  narrow: editCompact,
+                ),
+                tool(
+                  DrawTool.objects,
+                  Icons.image_outlined,
+                  l10n.editObjects,
+                  l10n.editObjectsTip,
+                  narrow: editCompact,
+                ),
+                const _Gap(),
+              ],
               _Swatches(state: state, tooltip: l10n.annotColor, touch: touch),
               if (drawsLines) ...[
                 const SizedBox(width: AppSpacing.sm),
@@ -153,15 +172,7 @@ class AnnotationToolbar extends StatelessWidget {
               child: Row(
                 children: [
                   ...tools,
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: hint == null
-                        ? const SizedBox.shrink()
-                        : Align(
-                            alignment: Alignment.centerLeft,
-                            child: StatusPill(label: hint, tone: PillTone.info, icon: Icons.touch_app_outlined),
-                          ),
-                  ),
+                  const Spacer(), // 안내 문구는 쪽 위에 띄운다([ToolOverlay])
                   listChip,
                 ],
               ),
@@ -169,6 +180,75 @@ class AnnotationToolbar extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// 켜진 도구의 안내 문구. 도구가 없으면 null.
+String? toolHint(AppLocalizations l10n, AnnotationState state, {required bool touch}) => switch (state.tool) {
+  DrawTool.note => touch ? l10n.annotHintNoteTouch : l10n.annotHintNote,
+  DrawTool.ink => touch ? (state.fingerDraws ? l10n.annotHintInkFinger : l10n.annotHintInkPen) : l10n.annotHintInk,
+  DrawTool.rectangle || DrawTool.circle => touch ? l10n.annotHintShapeTouch : l10n.annotHintShape,
+  DrawTool.textBox => l10n.editHintTextBox,
+  DrawTool.editText => l10n.editHintLine,
+  DrawTool.objects => l10n.editHintObjects,
+  DrawTool.none => null,
+};
+
+/// 그림 편집 중에 할 수 있는 일. 고른 것이 없으면 [delete]가, 고른 것이 원래 그림이 아니면 [replaceImage]가 null.
+class EditActions {
+  const EditActions({required this.insertImage, required this.pasteImage, this.replaceImage, this.delete});
+
+  final VoidCallback insertImage;
+  final VoidCallback pasteImage;
+  final VoidCallback? replaceImage;
+  final VoidCallback? delete;
+}
+
+/// 데스크톱에서 쪽 위 가운데에 띄우는 것: 켜진 도구의 안내(입력을 가로채지 않는다), 그림 편집이면 할 수 있는 일의 단추들.
+class ToolOverlay extends StatelessWidget {
+  const ToolOverlay({super.key, required this.state, required this.editActions});
+
+  final AnnotationState state;
+  final EditActions editActions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final hint = toolHint(l10n, state, touch: false);
+    if (hint == null) return const SizedBox.shrink();
+    final pill = StatusPill(label: hint, tone: PillTone.info, icon: Icons.touch_app_outlined);
+    if (state.tool != DrawTool.objects) return IgnorePointer(child: pill);
+    Widget action(IconData icon, String label, VoidCallback onPressed, {String? tooltip}) =>
+        ToolChip(icon: icon, label: label, tooltip: tooltip ?? label, onPressed: onPressed);
+    return Material(
+      elevation: 4,
+      borderRadius: BorderRadius.circular(AppRadius.chip),
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xs),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            action(Icons.add_photo_alternate_outlined, l10n.editInsertImage, editActions.insertImage),
+            action(
+              Icons.content_paste_rounded,
+              l10n.editPasteImage,
+              editActions.pasteImage,
+              tooltip: l10n.editPasteImageTip(defaultTargetPlatform == TargetPlatform.macOS ? '⌘V' : 'Ctrl+V'),
+            ),
+            if (editActions.replaceImage != null)
+              action(Icons.swap_horiz_rounded, l10n.editReplaceImage, editActions.replaceImage!),
+            if (editActions.delete != null)
+              action(Icons.delete_outline_rounded, l10n.annotDelete, editActions.delete!)
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: pill,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

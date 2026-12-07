@@ -240,7 +240,7 @@ void main() {
 
     await back(tester);
     await tester.pumpAndSettle();
-    expect(find.text('저장하지 않은 주석이 있어요'), findsOneWidget);
+    expect(find.text('저장하지 않은 변경이 있어요'), findsOneWidget);
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(find.byType(ViewerScreen), findsOneWidget, reason: 'cancel keeps the viewer');
@@ -365,9 +365,9 @@ void main() {
     expect(undoEnabled(), isTrue);
 
     Future<void> pressCmdZ() async {
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(Platform.isMacOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyUpEvent(Platform.isMacOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle(const Duration(milliseconds: 500));
     }
 
