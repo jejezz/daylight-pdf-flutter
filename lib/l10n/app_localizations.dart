@@ -2161,6 +2161,24 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'원래 글꼴({name})이 이 컴퓨터에 없어 {fallback}(으)로 씁니다'**
   String editFontNotInstalled(String name, String fallback);
+
+  /// No description provided for @editPasteImage.
+  ///
+  /// In ko, this message translates to:
+  /// **'붙여넣기'**
+  String get editPasteImage;
+
+  /// No description provided for @editPasteEmpty.
+  ///
+  /// In ko, this message translates to:
+  /// **'클립보드에 그림이 없어요'**
+  String get editPasteEmpty;
+
+  /// No description provided for @editPasteImageTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'클립보드의 그림 붙여넣기 ({key})'**
+  String editPasteImageTip(String key);
 }
 
 class _AppLocalizationsDelegate

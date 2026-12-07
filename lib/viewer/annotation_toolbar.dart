@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -196,9 +197,10 @@ String? toolHint(AppLocalizations l10n, AnnotationState state, {required bool to
 
 /// 그림 편집 중에 할 수 있는 일. 고른 것이 없으면 [delete]가, 고른 것이 원래 그림이 아니면 [replaceImage]가 null.
 class EditActions {
-  const EditActions({required this.insertImage, this.replaceImage, this.delete});
+  const EditActions({required this.insertImage, required this.pasteImage, this.replaceImage, this.delete});
 
   final VoidCallback insertImage;
+  final VoidCallback pasteImage;
   final VoidCallback? replaceImage;
   final VoidCallback? delete;
 }
@@ -217,8 +219,8 @@ class ToolOverlay extends StatelessWidget {
     if (hint == null) return const SizedBox.shrink();
     final pill = StatusPill(label: hint, tone: PillTone.info, icon: Icons.touch_app_outlined);
     if (state.tool != DrawTool.objects) return IgnorePointer(child: pill);
-    Widget action(IconData icon, String label, VoidCallback onPressed) =>
-        ToolChip(icon: icon, label: label, tooltip: label, onPressed: onPressed);
+    Widget action(IconData icon, String label, VoidCallback onPressed, {String? tooltip}) =>
+        ToolChip(icon: icon, label: label, tooltip: tooltip ?? label, onPressed: onPressed);
     return Material(
       elevation: 4,
       borderRadius: BorderRadius.circular(AppRadius.chip),
@@ -229,6 +231,12 @@ class ToolOverlay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             action(Icons.add_photo_alternate_outlined, l10n.editInsertImage, editActions.insertImage),
+            action(
+              Icons.content_paste_rounded,
+              l10n.editPasteImage,
+              editActions.pasteImage,
+              tooltip: l10n.editPasteImageTip(defaultTargetPlatform == TargetPlatform.macOS ? '⌘V' : 'Ctrl+V'),
+            ),
             if (editActions.replaceImage != null)
               action(Icons.swap_horiz_rounded, l10n.editReplaceImage, editActions.replaceImage!),
             if (editActions.delete != null)

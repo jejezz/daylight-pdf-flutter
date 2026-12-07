@@ -1181,4 +1181,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String editFontNotInstalled(String name, String fallback) {
     return 'The original font ($name) is not installed, so $fallback is used';
   }
+
+  @override
+  String get editPasteImage => 'Paste';
+
+  @override
+  String get editPasteEmpty => 'There is no image on the clipboard';
+
+  @override
+  String editPasteImageTip(String key) {
+    return 'Paste an image from the clipboard ($key)';
+  }
 }
