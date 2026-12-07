@@ -33,8 +33,8 @@ class PdfiumPageEditBackend implements PageEditBackend {
 typedef ObjectRef = ({int page, int index});
 
 /// 그림 편집과 글자 상자 상태: 쪽마다 고를 수 있는 객체와 지금 고른 것. 고르는 대상은 **원래 있던 그림**과
-/// **이번에 넣은 것**(글자 상자·그림)뿐이다. 기존 글자는 줄([TextLine]) 단위로 [replaceLine]으로만 고친다
-/// (원래 조각을 치우고 새 글자를 얹는다 — 원래 글꼴에 직접 쓰면 깨진다).
+/// **이번에 넣은 것**(글자 상자·그림)뿐이다. 글자는 줄([TextLine]) 단위로 [replaceLine]으로만 고친다
+/// (원래 조각이나 전에 고친 줄의 도장을 치우고 새 글자를 얹는다 — 원래 글꼴에 직접 쓰면 깨진다).
 ///
 /// 실행 취소·저장 안 됨·작업 중 표시는 주석과 한 줄기여야 하므로 [AnnotationState.perform]을 거친다.
 class PageEditState extends ChangeNotifier {
@@ -83,12 +83,8 @@ class PageEditState extends ChangeNotifier {
     }
   }
 
-  /// [page]쪽에서 고칠 수 있는 기존 글자 줄 (치운 것·이번에 넣은 것은 빼고).
-  List<TextLine> lines(int page) => textLines(
-    page,
-    _objects[page] ?? const [],
-    skip: (o) => o.left >= _parkedBeyond || _added.contains((page: page, index: o.index)),
-  );
+  /// [page]쪽에서 고칠 수 있는 글자 줄 (치운 것은 빼고). 고친 줄(글자 도장)도 다시 고칠 수 있다.
+  List<TextLine> lines(int page) => textLines(page, _objects[page] ?? const [], skip: (o) => o.left >= _parkedBeyond);
 
   TextLine? lineAt(int page, double x, double y) {
     for (final line in lines(page)) {

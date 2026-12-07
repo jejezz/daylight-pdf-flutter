@@ -5,6 +5,7 @@
 // 모든 PDFium 호출은 pdfrx의 작업 스레드(`BackgroundWorker`)에서 한다. 글꼴 대체·파일 읽기 콜백이 그 스레드에만
 // 묶여 있어, 메인 스레드에서 쪽을 읽으면 앱이 죽을 수 있다(CLAUDE.md "PDFium 함정").
 import 'dart:ffi' as ffi;
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -37,6 +38,7 @@ class PageObjectInfo {
     this.fontFamily = '',
     this.matrix = const (a: 1, b: 0, c: 0, d: 1, e: 0, f: 0),
     this.fillColor = 0xFF000000,
+    this.children = const [],
   });
 
   /// 그 쪽 안에서 0부터. [PageEdit]가 가리키는 번호다.
@@ -59,6 +61,10 @@ class PageObjectInfo {
 
   /// 채우기 색 0xAARRGGBB (글자색).
   final int fillColor;
+
+  /// 폼 객체([PageObjectKind.form]) 안의 객체(한 겹만). 좌표·행렬은 **쪽 좌표로 바꾼 것**이고, [index]는 폼 안의 번호다.
+  /// 이 앱이 넣은 글자 도장도 폼 객체라서, 그 안의 글자를 읽어 다시 고칠 수 있다.
+  final List<PageObjectInfo> children;
 }
 
 /// 편집 한 건. 객체 번호는 편집 **전** [PdfiumEditor.listObjects]의 번호다 (한 번에 여러 건을 줘도 밀리지 않는다).
@@ -138,80 +144,107 @@ List<PageObjectInfo> _list(({int doc, int page}) params) {
   final textPage = pdfium.FPDFText_LoadPage(page);
   try {
     return using((arena) {
-      final out = <PageObjectInfo>[];
       final count = pdfium.FPDFPage_CountObjects(page);
-      for (var i = 0; i < count; i++) {
-        final object = pdfium.FPDFPage_GetObject(page, i);
-        final type = pdfium.FPDFPageObj_GetType(object);
-        final kind = type >= 0 && type < PageObjectKind.values.length
-            ? PageObjectKind.values[type]
-            : PageObjectKind.unknown;
-        final box = arena<ffi.Float>(4);
-        pdfium.FPDFPageObj_GetBounds(object, box, box + 1, box + 2, box + 3);
-        var text = '', fontName = '', family = '';
-        final m = arena<FS_MATRIX>();
-        final matrix = pdfium.FPDFPageObj_GetMatrix(object, m) != 0
-            ? (a: m.ref.a, b: m.ref.b, c: m.ref.c, d: m.ref.d, e: m.ref.e, f: m.ref.f)
-            : (a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0);
-        final rgba = arena<ffi.UnsignedInt>(4);
-        final fill = pdfium.FPDFPageObj_GetFillColor(object, rgba, rgba + 1, rgba + 2, rgba + 3) != 0
-            ? (rgba[3] << 24) | (rgba[0] << 16) | (rgba[1] << 8) | rgba[2]
-            : 0xFF000000;
-        var embedded = false, invisible = false;
-        var size = 0.0;
-        if (kind == PageObjectKind.text) {
-          final bytes = pdfium.FPDFTextObj_GetText(object, textPage, ffi.nullptr, 0);
-          if (bytes > 2) {
-            final buffer = arena<FPDF_WCHAR>(bytes ~/ 2);
-            pdfium.FPDFTextObj_GetText(object, textPage, buffer, bytes);
-            text = String.fromCharCodes([for (var c = 0; c < bytes ~/ 2 - 1; c++) buffer[c]]);
-          }
-          final font = pdfium.FPDFTextObj_GetFont(object);
-          if (font != ffi.nullptr) {
-            final length = pdfium.FPDFFont_GetBaseFontName(font, ffi.nullptr, 0);
-            if (length > 1) {
-              final buffer = arena<ffi.Uint8>(length);
-              pdfium.FPDFFont_GetBaseFontName(font, buffer.cast(), length);
-              fontName = String.fromCharCodes(buffer.asTypedList(length - 1));
-            }
-            embedded = pdfium.FPDFFont_GetIsEmbedded(font) == 1;
-            final familyLength = pdfium.FPDFFont_GetFamilyName(font, ffi.nullptr, 0);
-            if (familyLength > 1) {
-              final buffer = arena<ffi.Uint8>(familyLength);
-              pdfium.FPDFFont_GetFamilyName(font, buffer.cast(), familyLength);
-              family = String.fromCharCodes(buffer.asTypedList(familyLength - 1));
-            }
-          }
-          final fontSize = arena<ffi.Float>();
-          pdfium.FPDFTextObj_GetFontSize(object, fontSize);
-          size = fontSize.value;
-          invisible = pdfium.FPDFTextObj_GetTextRenderMode(object).value == 3;
-        }
-        out.add(
-          PageObjectInfo(
-            index: i,
-            kind: kind,
-            left: box[0],
-            bottom: box[1],
-            right: box[2],
-            top: box[3],
-            text: text,
-            fontName: fontName,
-            fontEmbedded: embedded,
-            fontSize: size,
-            invisible: invisible,
-            fontFamily: family,
-            matrix: matrix,
-            fillColor: fill,
-          ),
-        );
-      }
-      return out;
+      return [for (var i = 0; i < count; i++) _read(arena, pdfium.FPDFPage_GetObject(page, i), textPage, i)];
     });
   } finally {
     pdfium.FPDFText_ClosePage(textPage);
     pdfium.FPDF_ClosePage(page);
   }
+}
+
+/// 행렬 [inner] 다음에 [outer]를 적용한 것 (PDF의 `inner × outer`).
+Matrix multiply(Matrix inner, Matrix outer) => (
+  a: inner.a * outer.a + inner.b * outer.c,
+  b: inner.a * outer.b + inner.b * outer.d,
+  c: inner.c * outer.a + inner.d * outer.c,
+  d: inner.c * outer.b + inner.d * outer.d,
+  e: inner.e * outer.a + inner.f * outer.c + outer.e,
+  f: inner.e * outer.b + inner.f * outer.d + outer.f,
+);
+
+/// [object]를 읽는다. [outer]가 있으면(폼 안의 객체) 위치·행렬을 그 행렬로 쪽 좌표로 바꾼다.
+PageObjectInfo _read(Arena arena, FPDF_PAGEOBJECT object, FPDF_TEXTPAGE textPage, int index, {Matrix? outer}) {
+  final pdfium = engine.pdfium;
+  final type = pdfium.FPDFPageObj_GetType(object);
+  final kind = type >= 0 && type < PageObjectKind.values.length ? PageObjectKind.values[type] : PageObjectKind.unknown;
+  final box = arena<ffi.Float>(4);
+  pdfium.FPDFPageObj_GetBounds(object, box, box + 1, box + 2, box + 3);
+  var left = box[0], bottom = box[1], right = box[2], top = box[3];
+  var text = '', fontName = '', family = '';
+  final m = arena<FS_MATRIX>();
+  var matrix = pdfium.FPDFPageObj_GetMatrix(object, m) != 0
+      ? (a: m.ref.a, b: m.ref.b, c: m.ref.c, d: m.ref.d, e: m.ref.e, f: m.ref.f)
+      : (a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0);
+  if (outer != null) {
+    matrix = multiply(matrix, outer);
+    final xs = <double>[], ys = <double>[];
+    for (final (x, y) in [(left, bottom), (left, top), (right, bottom), (right, top)]) {
+      xs.add(outer.a * x + outer.c * y + outer.e);
+      ys.add(outer.b * x + outer.d * y + outer.f);
+    }
+    left = xs.reduce(math.min);
+    right = xs.reduce(math.max);
+    bottom = ys.reduce(math.min);
+    top = ys.reduce(math.max);
+  }
+  final rgba = arena<ffi.UnsignedInt>(4);
+  final fill = pdfium.FPDFPageObj_GetFillColor(object, rgba, rgba + 1, rgba + 2, rgba + 3) != 0
+      ? (rgba[3] << 24) | (rgba[0] << 16) | (rgba[1] << 8) | rgba[2]
+      : 0xFF000000;
+  var embedded = false, invisible = false;
+  var size = 0.0;
+  var children = const <PageObjectInfo>[];
+  if (kind == PageObjectKind.text) {
+    final bytes = pdfium.FPDFTextObj_GetText(object, textPage, ffi.nullptr, 0);
+    if (bytes > 2) {
+      final buffer = arena<FPDF_WCHAR>(bytes ~/ 2);
+      pdfium.FPDFTextObj_GetText(object, textPage, buffer, bytes);
+      text = String.fromCharCodes([for (var c = 0; c < bytes ~/ 2 - 1; c++) buffer[c]]);
+    }
+    final font = pdfium.FPDFTextObj_GetFont(object);
+    if (font != ffi.nullptr) {
+      final length = pdfium.FPDFFont_GetBaseFontName(font, ffi.nullptr, 0);
+      if (length > 1) {
+        final buffer = arena<ffi.Uint8>(length);
+        pdfium.FPDFFont_GetBaseFontName(font, buffer.cast(), length);
+        fontName = String.fromCharCodes(buffer.asTypedList(length - 1));
+      }
+      embedded = pdfium.FPDFFont_GetIsEmbedded(font) == 1;
+      final familyLength = pdfium.FPDFFont_GetFamilyName(font, ffi.nullptr, 0);
+      if (familyLength > 1) {
+        final buffer = arena<ffi.Uint8>(familyLength);
+        pdfium.FPDFFont_GetFamilyName(font, buffer.cast(), familyLength);
+        family = String.fromCharCodes(buffer.asTypedList(familyLength - 1));
+      }
+    }
+    final fontSize = arena<ffi.Float>();
+    pdfium.FPDFTextObj_GetFontSize(object, fontSize);
+    size = fontSize.value;
+    invisible = pdfium.FPDFTextObj_GetTextRenderMode(object).value == 3;
+  } else if (kind == PageObjectKind.form && outer == null) {
+    final count = pdfium.FPDFFormObj_CountObjects(object);
+    children = [
+      for (var i = 0; i < count; i++) _read(arena, pdfium.FPDFFormObj_GetObject(object, i), textPage, i, outer: matrix),
+    ];
+  }
+  return PageObjectInfo(
+    index: index,
+    kind: kind,
+    left: left,
+    bottom: bottom,
+    right: right,
+    top: top,
+    text: text,
+    fontName: fontName,
+    fontEmbedded: embedded,
+    fontSize: size,
+    invisible: invisible,
+    fontFamily: family,
+    matrix: matrix,
+    fillColor: fill,
+    children: children,
+  );
 }
 
 void _apply(({int doc, List<PageEdit> edits}) params) {

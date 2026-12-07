@@ -56,11 +56,42 @@ class TextLine {
   return (size: candidates.first, rotation: rotation);
 }
 
-/// [objects]에서 고칠 수 있는 글자를 줄로 묶는다. [skip]이 참인 번호(치운 것, 이번에 넣은 것)는 뺀다.
+/// [objects]에서 고칠 수 있는 글자를 줄로 묶는다. [skip]이 참인 객체(치운 것)는 뺀다.
+///
+/// 글자만 든 폼 객체(이 앱이 고친 줄·한 줄 글자 상자)의 글자가 정확히 한 줄이면 그 폼 하나를 한 줄로 본다:
+/// 다시 고칠 때 폼을 통째로 치운다. 여러 줄이거나 글자 밖의 것이 섞인 폼은 고치지 않는다(줄 하나만 치울 수 없다).
 List<TextLine> textLines(int page, List<PageObjectInfo> objects, {bool Function(PageObjectInfo o)? skip}) {
-  final items = [
+  bool skipped(PageObjectInfo o) => skip?.call(o) ?? false;
+  final lines = _group(page, [
     for (final o in objects)
-      if (o.kind == PageObjectKind.text && !o.invisible && !(skip?.call(o) ?? false)) (o: o, g: textGeometry(o)),
+      if (o.kind == PageObjectKind.text && !skipped(o)) o,
+  ]);
+  for (final form in objects) {
+    if (form.kind != PageObjectKind.form || form.children.isEmpty || skipped(form)) continue;
+    if (form.children.any((c) => c.kind != PageObjectKind.text)) continue;
+    final inner = _group(page, form.children);
+    if (inner.length != 1) continue;
+    final line = inner.single;
+    lines.add(
+      TextLine(
+        page: page,
+        indices: [form.index],
+        text: line.text,
+        box: line.box,
+        fontName: line.fontName,
+        size: line.size,
+        color: line.color,
+        origin: line.origin,
+      ),
+    );
+  }
+  return lines;
+}
+
+List<TextLine> _group(int page, List<PageObjectInfo> pieces) {
+  final items = [
+    for (final o in pieces)
+      if (o.kind == PageObjectKind.text && !o.invisible) (o: o, g: textGeometry(o)),
   ];
   double along(Matrix r, double x, double y) => r.a * x + r.b * y;
   double across(Matrix r, double x, double y) => r.c * x + r.d * y;
