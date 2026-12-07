@@ -19,6 +19,7 @@ import '../engine/annotations/annotation_specs.dart';
 import '../engine/annotations/pdfium_annotations.dart';
 import '../engine/editing/pdfium_editor.dart';
 import '../engine/editing/stamp.dart';
+import '../engine/editing/text_lines.dart';
 import '../l10n/app_localizations.dart';
 import '../pages/page_tools_screen.dart';
 import '../platform/platform_kind.dart';
@@ -37,6 +38,7 @@ import 'bookmarks.dart';
 import 'bookmarks_panel.dart';
 import 'draw_layer.dart';
 import 'edit_layer.dart';
+import 'font_choice.dart';
 import 'link_handler.dart';
 import 'note_dialog.dart';
 import 'outline_panel.dart';
@@ -317,7 +319,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
 
   DrawTool _lastTool = DrawTool.none;
 
-  bool get _editing => _annotations.tool == DrawTool.textBox || _annotations.tool == DrawTool.objects;
+  bool get _editing => const {DrawTool.textBox, DrawTool.objects, DrawTool.editText}.contains(_annotations.tool);
 
   /// 편집 도구를 켜면 고쳐도 되는 문서인지 확인하고, 그림 편집을 벗어나면 선택을 푼다.
   void _onToolChanged() {
@@ -359,45 +361,102 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   bool _textDialogOpen = false;
 
   /// 글자 상자 도구로 쪽을 클릭했다: 글자를 묻고, 클릭한 곳이 왼쪽 위가 되게 놓은 뒤 옮길 수 있게 고른다.
+  bool get _korean => Localizations.localeOf(context).languageCode == 'ko';
+
+  Future<FontPlan> _fonts({String? pdfFont}) =>
+      fontPlan(pdfFont: pdfFont, korean: _korean, builtInLabel: AppLocalizations.of(context).editFontBuiltIn);
+
+  /// 글자 상자 도구로 쪽을 클릭했다: 글자를 묻고, 클릭한 곳이 왼쪽 위가 되게 놓은 뒤 옮길 수 있게 고른다.
   Future<void> _addTextBox(int pageIndex, PdfPoint at) async {
     final document = _document;
     if (document == null || _textDialogOpen || _editAllowed == false) return;
+    final l10n = AppLocalizations.of(context);
     _textDialogOpen = true;
-    final data = await rootBundle.load('assets/fonts/GowunDodum-Regular.ttf');
-    final font = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-    if (!mounted) return;
-    final input = await showTextBoxDialog(context, missing: missingCharacters(font));
-    _textDialogOpen = false;
+    final TextInput? input;
+    try {
+      final fonts = await _fonts();
+      if (!mounted) return;
+      input = await showTextDialog(context, title: l10n.editTextTitle, actionLabel: l10n.annotNoteAdd, fonts: fonts);
+    } finally {
+      _textDialogOpen = false;
+    }
     if (input == null || !mounted) return;
     final page = document.pages[pageIndex];
     final turns = page.rotation.index;
     await _edit((document) async {
       // 화면 오른쪽 끝까지 남은 폭에서 줄을 바꾼다.
       final axes = screenAxes(turns);
-      final fromLeft = axes.rx > 0 ? at.x : axes.rx < 0 ? page.width - at.x : axes.ry > 0 ? at.y : page.width - at.y;
+      final fromLeft = axes.rx > 0
+          ? at.x
+          : axes.rx < 0
+          ? page.width - at.x
+          : axes.ry > 0
+          ? at.y
+          : page.width - at.y;
       final stamp = await textStamp(
-        input.text,
-        font: font,
+        input!.text,
+        font: input.fontBytes,
         size: input.size,
         color: input.color,
         maxWidth: math.max(page.width - fromLeft - 8, input.size * 4),
       );
       await _edits.add(document, pageIndex, stamp, x: at.x, y: at.y, quarterTurns: turns);
     });
-    if (mounted && _annotations.tool == DrawTool.textBox) {
-      final added = _edits.selected;
-      _annotations.toggleTool(DrawTool.objects);
-      _edits.select(added);
+    _selectAdded(DrawTool.textBox);
+  }
+
+  /// 방금 넣은 것을 옮길 수 있게 그림 편집 도구로 바꾸고 고른 채로 둔다.
+  void _selectAdded(DrawTool from) {
+    if (!mounted || _annotations.tool != from) return;
+    final added = _edits.selected;
+    _annotations.toggleTool(DrawTool.objects);
+    _edits.select(added);
+  }
+
+  /// 글자 고치기 도구로 쪽을 클릭했다: 그 줄의 글자를 같은 글꼴(이 컴퓨터에 있으면)·크기·색으로 고치는 창을 연다.
+  Future<void> _editLine(int pageIndex, PdfPoint at) async {
+    final document = _document;
+    if (document == null || _textDialogOpen || _editAllowed == false) return;
+    final l10n = AppLocalizations.of(context);
+    _textDialogOpen = true;
+    final TextInput? input;
+    final TextLine? line;
+    try {
+      await _edits.load(document, pageIndex);
+      line = _edits.lineAt(pageIndex, at.x, at.y);
+      if (line == null) {
+        if (mounted) showMessage(context, l10n.editNoLine);
+        return;
+      }
+      final fonts = await _fonts(pdfFont: line.fontName);
+      if (!mounted) return;
+      input = await showTextDialog(
+        context,
+        title: l10n.editLineTitle,
+        actionLabel: l10n.editApply,
+        fonts: fonts,
+        initialText: line.text,
+        initialSize: line.size,
+        initialColor: line.color | 0xFF000000,
+        multiline: false,
+        note: l10n.editLineNote,
+      );
+    } finally {
+      _textDialogOpen = false;
     }
+    if (input == null || !mounted) return;
+    await _edit((document) async {
+      final stamp = await lineStamp(input!.text, font: input.fontBytes, size: input.size, color: input.color);
+      await _edits.replaceLine(document, line!, stamp);
+    });
+    _selectAdded(DrawTool.editText);
   }
 
   /// 그림 파일을 고르게 한다. 읽을 수 없으면 알리고 null.
   Future<({Uint8List bytes, int width, int height})?> _pickImage() async {
     final l10n = AppLocalizations.of(context);
     final file = await openFile(
-      acceptedTypeGroups: [
-        XTypeGroup(label: l10n.editImageTypes, extensions: ImageToPdf.extensions.toList()),
-      ],
+      acceptedTypeGroups: [XTypeGroup(label: l10n.editImageTypes, extensions: ImageToPdf.extensions.toList())],
     );
     if (file == null) return null;
     final bytes = await file.readAsBytes();
@@ -773,9 +832,11 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
                     IconButton(
                       tooltip: l10n.viewerEditPages,
                       icon: const Icon(Icons.dashboard_customize_outlined),
-                      onPressed: () =>
-                          Navigator.of(context)
-                              .push(MaterialPageRoute<void>(builder: (_) => PageToolsScreen(initialPath: widget.path, holder: this))),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PageToolsScreen(initialPath: widget.path, holder: this),
+                        ),
+                      ),
                     ),
                   ],
                   IconButton(
@@ -891,20 +952,20 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
                                 ),
                               ),
                               child: switch (_sidebar) {
-                            _Sidebar.outline when _outline.isNotEmpty => OutlinePanel(
-                              nodes: _outline,
-                              onTap: (node) => _controller.goToDest(node.dest),
-                            ),
-                            _Sidebar.bookmarks => ListenableBuilder(
-                              listenable: _controller,
-                              builder: (context, _) => BookmarksPanel(
-                                pages: _bookmarks,
-                                current: _controller.isReady ? _controller.pageNumber ?? 1 : 1,
-                                onTap: _goToPage,
-                                onDelete: _removeBookmark,
-                              ),
-                            ),
-                            _ => _thumbnails(),
+                                _Sidebar.outline when _outline.isNotEmpty => OutlinePanel(
+                                  nodes: _outline,
+                                  onTap: (node) => _controller.goToDest(node.dest),
+                                ),
+                                _Sidebar.bookmarks => ListenableBuilder(
+                                  listenable: _controller,
+                                  builder: (context, _) => BookmarksPanel(
+                                    pages: _bookmarks,
+                                    current: _controller.isReady ? _controller.pageNumber ?? 1 : 1,
+                                    onTap: _goToPage,
+                                    onDelete: _removeBookmark,
+                                  ),
+                                ),
+                                _ => _thumbnails(),
                               },
                             ),
                           ),
@@ -953,13 +1014,22 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
                       : null,
                   textSelectionParams: PdfTextSelectionParams(enabled: !_annotations.drawing),
                   pageOverlaysBuilder: (context, pageRect, page) {
-                    if (_annotations.tool != DrawTool.objects) return _noteHotspots(pageRect, page);
+                    final tool = _annotations.tool;
+                    if (tool != DrawTool.objects && tool != DrawTool.editText) return _noteHotspots(pageRect, page);
                     final document = _document;
                     if (document != null && !_edits.loaded(page.pageNumber - 1)) {
                       // 그리는 중에는 상태를 바꿀 수 없으니 프레임이 끝난 뒤에 읽는다.
                       WidgetsBinding.instance.addPostFrameCallback((_) {
                         if (mounted) _edits.load(document, page.pageNumber - 1);
                       });
+                    }
+                    if (tool == DrawTool.editText) {
+                      return lineOutlines(
+                        lines: _edits.lines(page.pageNumber - 1),
+                        page: page,
+                        size: pageRect.size,
+                        color: scheme.primary,
+                      );
                     }
                     return editOutlines(
                       state: _edits,
@@ -1010,7 +1080,11 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
                     state: _annotations,
                     onAdd: (spec) => _add([spec]),
                     // 글자 상자는 메모처럼 클릭한 자리만 받는다.
-                    onNote: _annotations.tool == DrawTool.textBox ? _addTextBox : _addNote,
+                    onNote: switch (_annotations.tool) {
+                      DrawTool.textBox => _addTextBox,
+                      DrawTool.editText => _editLine,
+                      _ => _addNote,
+                    },
                   ),
                 ),
               if (!isMobilePlatform)

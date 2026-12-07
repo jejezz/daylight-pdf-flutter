@@ -1,5 +1,6 @@
 // 새로 넣는 글자 상자와 그림은 `pdf` 패키지로 작은 한 쪽짜리 PDF("도장")를 만들어 쪽에 폼 객체로 얹는다.
 // 글꼴은 쓴 글자만 추려 들어가고, JPEG는 다시 압축하지 않으며, 시스템 글꼴을 찾지 않는다.
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
@@ -46,14 +47,32 @@ Future<Stamp> textStamp(
   return (pdf: bytes, width: page.width, height: page.height);
 }
 
-/// [text]에서 [font]에도 대체 글꼴(Helvetica, Latin-1)에도 없어 빠질 문자들. 없으면 빈 문자열.
-String Function(String text) missingCharacters(Uint8List font) {
+/// [text]에서 [font]에 없어 빠질 문자들. 없으면 빈 문자열. [latinFallback]이면 Latin-1은 대체 글꼴(Helvetica)이 그리므로 괜찮다.
+String Function(String text) missingCharacters(Uint8List font, {bool latinFallback = true}) {
   final glyphs = TtfParser(ByteData.sublistView(font)).charToGlyphIndexMap;
-  bool drawable(int rune) => rune == 0x0A || rune == 0x0D || rune >= 0x20 && rune <= 0xFF || glyphs.containsKey(rune);
+  bool drawable(int rune) =>
+      rune == 0x0A || rune == 0x0D || latinFallback && rune >= 0x20 && rune <= 0xFF || glyphs.containsKey(rune);
   return (text) => String.fromCharCodes({
     for (final rune in text.runes)
       if (!drawable(rune)) rune,
   });
+}
+
+/// 한 줄 글자의 도장. 쪽의 바닥에서 [baseline]pt 위가 기준선이다(그 아래는 글꼴의 내림 부분).
+typedef LineStamp = ({Uint8List pdf, double width, double height, double baseline});
+
+/// 기존 글자 한 줄을 대신할 글자. 줄 바꿈 없이 [font]만 쓴다(대체 글꼴 없음 — [missingCharacters]로 먼저 막는다).
+Future<LineStamp> lineStamp(String text, {required Uint8List font, required double size, required int color}) async {
+  final doc = PdfDocument();
+  final face = PdfTtfFont(doc, ByteData.sublistView(font));
+  final width = math.max(face.stringMetrics(text).advanceWidth * size, size * 0.5);
+  final baseline = -face.descent * size;
+  final height = face.ascent * size + baseline;
+  final page = PdfPage(doc, pageFormat: PdfPageFormat(width, height));
+  page.getGraphics()
+    ..setFillColor(PdfColor.fromInt(color))
+    ..drawString(face, size, text, 0, baseline);
+  return (pdf: await doc.save(), width: width, height: height, baseline: baseline);
 }
 
 /// 그림 파일의 픽셀 크기. 읽을 수 없으면 null.

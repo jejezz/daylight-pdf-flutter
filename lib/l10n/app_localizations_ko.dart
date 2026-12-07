@@ -1119,4 +1119,44 @@ class AppLocalizationsKo extends AppLocalizations {
   String editMissingGlyphs(String characters) {
     return '글꼴에 없는 문자라 넣을 수 없어요: $characters';
   }
+
+  @override
+  String get editLine => '글자 고치기';
+
+  @override
+  String get editLineTip => '기존 글자 고치기 (줄을 클릭)';
+
+  @override
+  String get editHintLine => '고칠 줄을 클릭하세요';
+
+  @override
+  String get editLineTitle => '글자 고치기';
+
+  @override
+  String get editApply => '바꾸기';
+
+  @override
+  String get editFont => '글꼴';
+
+  @override
+  String get editFontBuiltIn => '고운돋움 (앱 내장)';
+
+  @override
+  String get editFontFailed => '이 글꼴을 읽을 수 없어요. 다른 글꼴을 고르세요';
+
+  @override
+  String get editNoLine => '여기에는 고칠 수 있는 글자가 없어요';
+
+  @override
+  String get editLineNote => '고친 줄은 글자 간격이 원래와 조금 다를 수 있어요';
+
+  @override
+  String editFontOriginal(String name) {
+    return '원래 글꼴: $name';
+  }
+
+  @override
+  String editFontNotInstalled(String name, String fallback) {
+    return '원래 글꼴($name)이 이 컴퓨터에 없어 $fallback(으)로 씁니다';
+  }
 }

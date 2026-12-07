@@ -1140,4 +1140,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String editMissingGlyphs(String characters) {
     return 'These characters are not in the font: $characters';
   }
+
+  @override
+  String get editLine => 'Edit text';
+
+  @override
+  String get editLineTip => 'Edit existing text (click a line)';
+
+  @override
+  String get editHintLine => 'Click the line to edit';
+
+  @override
+  String get editLineTitle => 'Edit text';
+
+  @override
+  String get editApply => 'Apply';
+
+  @override
+  String get editFont => 'Font';
+
+  @override
+  String get editFontBuiltIn => 'Gowun Dodum (built in)';
+
+  @override
+  String get editFontFailed => 'Could not read this font. Pick another one';
+
+  @override
+  String get editNoLine => 'There is no editable text here';
+
+  @override
+  String get editLineNote =>
+      'The edited line may be spaced slightly differently';
+
+  @override
+  String editFontOriginal(String name) {
+    return 'Original font: $name';
+  }
+
+  @override
+  String editFontNotInstalled(String name, String fallback) {
+    return 'The original font ($name) is not installed, so $fallback is used';
+  }
 }

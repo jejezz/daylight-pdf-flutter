@@ -48,8 +48,8 @@ class _Custom extends _Step {
 }
 
 /// 마우스로 쪽 위에 그려서 만드는 주석 도구 (형광펜·밑줄은 글자를 고르고 버튼으로 하므로 도구가 아니다).
-/// [textBox](글자 상자 놓기)와 [objects](그림·글자 상자 고르고 옮기기)는 주석이 아니라 쪽 내용을 고친다.
-enum DrawTool { none, note, ink, rectangle, circle, textBox, objects }
+/// [textBox](글자 상자 놓기), [objects](그림·글자 상자 고르고 옮기기), [editText](기존 글자 줄 고치기)는 주석이 아니라 쪽 내용을 고친다.
+enum DrawTool { none, note, ink, rectangle, circle, textBox, objects, editText }
 
 /// 보기 화면의 주석 상태: 고른 도구와 색, 저장하지 않은 변경 여부, 문서의 주석 목록.
 /// 주석은 열린 문서(메모리)에 바로 쓰이고, 파일에는 저장할 때 들어간다.

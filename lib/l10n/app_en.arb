@@ -663,5 +663,19 @@
   "editSignedWarning": "This document is signed. Saving changes will break the signature",
   "editImageFailed": "Could not read the image file",
   "editMissingGlyphs": "These characters are not in the font: {characters}",
-  "@editMissingGlyphs": {"placeholders": {"characters": {"type": "String"}}}
+  "@editMissingGlyphs": {"placeholders": {"characters": {"type": "String"}}},
+  "editLine": "Edit text",
+  "editLineTip": "Edit existing text (click a line)",
+  "editHintLine": "Click the line to edit",
+  "editLineTitle": "Edit text",
+  "editApply": "Apply",
+  "editFont": "Font",
+  "editFontBuiltIn": "Gowun Dodum (built in)",
+  "editFontFailed": "Could not read this font. Pick another one",
+  "editNoLine": "There is no editable text here",
+  "editLineNote": "The edited line may be spaced slightly differently",
+  "editFontOriginal": "Original font: {name}",
+  "@editFontOriginal": {"placeholders": {"name": {"type": "String"}}},
+  "editFontNotInstalled": "The original font ({name}) is not installed, so {fallback} is used",
+  "@editFontNotInstalled": {"placeholders": {"name": {"type": "String"}, "fallback": {"type": "String"}}}
 }
