@@ -2089,6 +2089,78 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'글꼴에 없는 문자라 넣을 수 없어요: {characters}'**
   String editMissingGlyphs(String characters);
+
+  /// No description provided for @editLine.
+  ///
+  /// In ko, this message translates to:
+  /// **'글자 고치기'**
+  String get editLine;
+
+  /// No description provided for @editLineTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'기존 글자 고치기 (줄을 클릭)'**
+  String get editLineTip;
+
+  /// No description provided for @editHintLine.
+  ///
+  /// In ko, this message translates to:
+  /// **'고칠 줄을 클릭하세요'**
+  String get editHintLine;
+
+  /// No description provided for @editLineTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'글자 고치기'**
+  String get editLineTitle;
+
+  /// No description provided for @editApply.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꾸기'**
+  String get editApply;
+
+  /// No description provided for @editFont.
+  ///
+  /// In ko, this message translates to:
+  /// **'글꼴'**
+  String get editFont;
+
+  /// No description provided for @editFontBuiltIn.
+  ///
+  /// In ko, this message translates to:
+  /// **'고운돋움 (앱 내장)'**
+  String get editFontBuiltIn;
+
+  /// No description provided for @editFontFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 글꼴을 읽을 수 없어요. 다른 글꼴을 고르세요'**
+  String get editFontFailed;
+
+  /// No description provided for @editNoLine.
+  ///
+  /// In ko, this message translates to:
+  /// **'여기에는 고칠 수 있는 글자가 없어요'**
+  String get editNoLine;
+
+  /// No description provided for @editLineNote.
+  ///
+  /// In ko, this message translates to:
+  /// **'고친 줄은 글자 간격이 원래와 조금 다를 수 있어요'**
+  String get editLineNote;
+
+  /// No description provided for @editFontOriginal.
+  ///
+  /// In ko, this message translates to:
+  /// **'원래 글꼴: {name}'**
+  String editFontOriginal(String name);
+
+  /// No description provided for @editFontNotInstalled.
+  ///
+  /// In ko, this message translates to:
+  /// **'원래 글꼴({name})이 이 컴퓨터에 없어 {fallback}(으)로 씁니다'**
+  String editFontNotInstalled(String name, String fallback);
 }
 
 class _AppLocalizationsDelegate

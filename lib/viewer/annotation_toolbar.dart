@@ -44,7 +44,7 @@ class AnnotationToolbar extends StatelessWidget {
         // 손가락용은 단추가 커서 더 넓어야 글자가 들어간다
         final compact = constraints.maxWidth < (touch ? 1280 : (editTools ? 1160 : 1040));
         // 편집 단추의 글자는 자리가 넉넉할 때만 (좁은 창에서 다른 도구 이름이 먼저 보이게)
-        final editCompact = constraints.maxWidth < 1320;
+        final editCompact = constraints.maxWidth < 1440;
         return ListenableBuilder(
           listenable: state,
           builder: (context, _) {
@@ -85,9 +85,21 @@ class AnnotationToolbar extends StatelessWidget {
               tool(DrawTool.circle, Icons.circle_outlined, l10n.annotTypeCircle, l10n.annotCircle),
               const _Gap(),
               if (editTools) ...[
-                tool(DrawTool.textBox, Icons.text_fields_rounded, l10n.editTextBox, l10n.editTextBoxTip,
-                    narrow: editCompact),
-                tool(DrawTool.objects, Icons.image_outlined, l10n.editObjects, l10n.editObjectsTip, narrow: editCompact),
+                tool(DrawTool.editText, Icons.edit_note_rounded, l10n.editLine, l10n.editLineTip, narrow: editCompact),
+                tool(
+                  DrawTool.textBox,
+                  Icons.text_fields_rounded,
+                  l10n.editTextBox,
+                  l10n.editTextBoxTip,
+                  narrow: editCompact,
+                ),
+                tool(
+                  DrawTool.objects,
+                  Icons.image_outlined,
+                  l10n.editObjects,
+                  l10n.editObjectsTip,
+                  narrow: editCompact,
+                ),
                 const _Gap(),
               ],
               _Swatches(state: state, tooltip: l10n.annotColor, touch: touch),
@@ -177,6 +189,7 @@ String? toolHint(AppLocalizations l10n, AnnotationState state, {required bool to
   DrawTool.ink => touch ? (state.fingerDraws ? l10n.annotHintInkFinger : l10n.annotHintInkPen) : l10n.annotHintInk,
   DrawTool.rectangle || DrawTool.circle => touch ? l10n.annotHintShapeTouch : l10n.annotHintShape,
   DrawTool.textBox => l10n.editHintTextBox,
+  DrawTool.editText => l10n.editHintLine,
   DrawTool.objects => l10n.editHintObjects,
   DrawTool.none => null,
 };
@@ -221,7 +234,10 @@ class ToolOverlay extends StatelessWidget {
             if (editActions.delete != null)
               action(Icons.delete_outline_rounded, l10n.annotDelete, editActions.delete!)
             else
-              Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs), child: pill),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: pill,
+              ),
           ],
         ),
       ),

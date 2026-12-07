@@ -211,7 +211,7 @@ void main() {
     await tester.tap(find.byTooltip('글자 상자 넣기 (쪽을 클릭)'));
     await settle();
     await click(at(40, 220));
-    await tester.enterText(find.byType(TextField), '화면에서 넣은 글자');
+    await tester.enterText(find.byKey(const ValueKey('textDialogField')), '화면에서 넣은 글자');
     await tester.pump();
     await tester.tap(find.text('추가'));
     await settle();
@@ -246,6 +246,48 @@ void main() {
     final spot = at(60, 120);
     final i = (spot.dy.round() * image.width + spot.dx.round()) * 4;
     expect(rgba[i + 2] - rgba[i], greaterThan(100), reason: 'blue picture is back');
+
+    // 글자 고치기: 도구 → 줄 클릭 → 같은 글자·크기로 채워진 창 → 바꾸기
+    Future<int> inkIn(Rect pdf) async {
+      await settle();
+      final image = await boundary().toImage(pixelRatio: 1);
+      final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+      final from = at(pdf.left, pdf.top), to = at(pdf.right, pdf.bottom);
+      var n = 0;
+      for (var y = from.dy.round(); y < to.dy.round(); y++) {
+        for (var x = from.dx.round(); x < to.dx.round(); x++) {
+          final i = (y * image.width + x) * 4;
+          if (rgba[i] + rgba[i + 1] + rgba[i + 2] < 384) n++;
+        }
+      }
+      return n;
+    }
+
+    // "Original text"(20pt)는 너비 약 115pt. 바꾼 글자는 그 오른쪽(160~300pt)까지 간다.
+    final rightOfLine = Rect.fromLTRB(170, 40, 300, 64);
+    expect(await inkIn(rightOfLine), 0);
+    await tester.tap(find.byTooltip('기존 글자 고치기 (줄을 클릭)'));
+    await settle();
+    await snapshot('daylight_pdf_edit_lines');
+    await click(at(60, 50));
+    await settle();
+    final field = find.byKey(const ValueKey('textDialogField'));
+    expect(tester.widget<TextField>(field).controller!.text, 'Original text');
+    // pdf 패키지 기본 글꼴(Helvetica, 넣지 않음)은 이 PC에 없을 수 있다: 어느 쪽이든 원래 글꼴 이름을 알려 준다
+    expect(find.textContaining('Helvetica'), findsWidgets);
+    await snapshot('daylight_pdf_edit_line_dialog');
+    await tester.tap(field);
+    await tester.enterText(field, 'Original text, now changed and longer');
+    await tester.pump();
+    await tester.tap(find.text('바꾸기'));
+    await settle();
+    expect(find.text('삭제'), findsOneWidget, reason: 'the new line is selected for moving');
+    expect(await inkIn(rightOfLine), greaterThan(50), reason: 'the longer line is drawn');
+    await snapshot('daylight_pdf_edit_line_changed');
+    await tester.tap(find.byTooltip('실행 취소 (Ctrl+Z)'));
+    await settle();
+    expect(await inkIn(rightOfLine), 0, reason: 'undo brings back the original line');
+
     // 뷰어가 파일을 놓아야 Windows에서 임시 폴더를 지울 수 있다.
     await tester.pumpWidget(const SizedBox());
     await settle();

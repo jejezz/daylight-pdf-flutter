@@ -5,6 +5,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../engine/editing/pdfium_editor.dart';
 import '../engine/editing/stamp.dart';
+import '../engine/editing/text_lines.dart';
 import 'annotation_state.dart';
 
 /// 지운 객체는 바로 없애지 않고 쪽 밖 멀리 옮겨 둔다(되돌릴 수 있게). 저장할 때 [PageEditState.export]가 정말로 뺀다.
@@ -32,7 +33,8 @@ class PdfiumPageEditBackend implements PageEditBackend {
 typedef ObjectRef = ({int page, int index});
 
 /// 그림 편집과 글자 상자 상태: 쪽마다 고를 수 있는 객체와 지금 고른 것. 고르는 대상은 **원래 있던 그림**과
-/// **이번에 넣은 것**(글자 상자·그림)뿐이다 — 기존 글자는 고치면 깨질 수 있어 건드리지 않는다.
+/// **이번에 넣은 것**(글자 상자·그림)뿐이다. 기존 글자는 줄([TextLine]) 단위로 [replaceLine]으로만 고친다
+/// (원래 조각을 치우고 새 글자를 얹는다 — 원래 글꼴에 직접 쓰면 깨진다).
 ///
 /// 실행 취소·저장 안 됨·작업 중 표시는 주석과 한 줄기여야 하므로 [AnnotationState.perform]을 거친다.
 class PageEditState extends ChangeNotifier {
@@ -80,6 +82,39 @@ class PageEditState extends ChangeNotifier {
       _loading.remove(page);
     }
   }
+
+  /// [page]쪽에서 고칠 수 있는 기존 글자 줄 (치운 것·이번에 넣은 것은 빼고).
+  List<TextLine> lines(int page) => textLines(
+    page,
+    _objects[page] ?? const [],
+    skip: (o) => o.left >= _parkedBeyond || _added.contains((page: page, index: o.index)),
+  );
+
+  TextLine? lineAt(int page, double x, double y) {
+    for (final line in lines(page)) {
+      if (line.contains(x, y)) return line;
+    }
+    return null;
+  }
+
+  /// [line]의 조각들을 치우고 [stamp]를 그 기준선에 얹은 뒤, 새 글자를 고른다(옮길 수 있게). 한 번에 되돌린다.
+  Future<void> replaceLine(PdfDocument document, TextLine line, LineStamp stamp) => history.perform(() async {
+    final pieces = [for (final i in line.indices) (page: line.page, index: i)];
+    _selected = null;
+    _parkedPages.add(line.page);
+    await _backend.apply(document, [
+      for (final i in line.indices) TransformObjectEdit(line.page, i, dx: _parkOffset),
+      StampEdit(line.page, stamp.pdf, stampOnBaseline(line.origin, stamp.baseline)),
+    ]);
+    final ref = await _appended(document, line.page);
+    return () async {
+      await _unadd(document, ref);
+      await _backend.apply(document, [
+        for (final piece in pieces) TransformObjectEdit(piece.page, piece.index, dx: -_parkOffset),
+      ]);
+      await _reload(document, line.page);
+    };
+  });
 
   /// PDF 좌표 ([x], [y])에 있는 맨 위의 객체를 고른다. 없으면 선택을 푼다.
   ObjectRef? selectAt(int page, double x, double y) {

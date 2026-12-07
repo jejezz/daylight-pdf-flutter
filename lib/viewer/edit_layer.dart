@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../engine/editing/pdfium_editor.dart';
+import '../engine/editing/text_lines.dart';
 import 'page_edit_state.dart';
 
 /// 끌고 있는 동안의 미리 보기: 어느 객체가 어디로 가는지 (PDF 좌표).
@@ -147,6 +148,34 @@ List<Widget> editOutlines({
     ),
   ];
 }
+
+/// 글자 고치기 도구: 고칠 수 있는 줄마다 옅은 테두리.
+List<Widget> lineOutlines({
+  required List<TextLine> lines,
+  required PdfPage page,
+  required Size size,
+  required Color color,
+}) => [
+  Positioned.fill(
+    child: IgnorePointer(
+      child: CustomPaint(
+        key: ValueKey('lineOutlines${page.pageNumber - 1}'),
+        painter: _OutlinePainter([
+          for (final line in lines)
+            (
+              rect: PdfRect(
+                line.box.left,
+                line.box.top,
+                line.box.right,
+                line.box.bottom,
+              ).toRect(page: page, scaledPageSize: size),
+              selected: false,
+            ),
+        ], color),
+      ),
+    ),
+  ),
+];
 
 class _OutlinePainter extends CustomPainter {
   _OutlinePainter(this.boxes, this.color);

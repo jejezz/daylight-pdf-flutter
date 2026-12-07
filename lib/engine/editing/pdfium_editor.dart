@@ -1,5 +1,6 @@
-// 열린 PDF의 글자·그림 객체를 PDFium FFI로 읽고 고친다. 화면은 그림 편집과 글자 상자만 쓴다(lib/viewer/page_edit_state.dart);
-// 기존 글자 바꾸기(SetText·Refont)는 시험(edit_spike_test)에서만 쓴다.
+// 열린 PDF의 글자·그림 객체를 PDFium FFI로 읽고 고친다(화면은 lib/viewer/page_edit_state.dart).
+// 기존 글자를 고칠 때는 원래 글자 객체를 치우고 새 글자를 "도장"으로 얹는다(text_lines.dart). 원래 글꼴에 직접 쓰는
+// SetText·Refont는 깨지거나(Word PDF) 글꼴 전체가 들어가(수 MB) 시험(edit_spike_test)에서만 쓴다.
 //
 // 모든 PDFium 호출은 pdfrx의 작업 스레드(`BackgroundWorker`)에서 한다. 글꼴 대체·파일 읽기 콜백이 그 스레드에만
 // 묶여 있어, 메인 스레드에서 쪽을 읽으면 앱이 죽을 수 있다(CLAUDE.md "PDFium 함정").
@@ -33,6 +34,9 @@ class PageObjectInfo {
     this.fontEmbedded = false,
     this.fontSize = 0,
     this.invisible = false,
+    this.fontFamily = '',
+    this.matrix = const (a: 1, b: 0, c: 0, d: 1, e: 0, f: 0),
+    this.fillColor = 0xFF000000,
   });
 
   /// 그 쪽 안에서 0부터. [PageEdit]가 가리키는 번호다.
@@ -46,6 +50,15 @@ class PageObjectInfo {
 
   /// 화면에 그려지지 않는 글자(스캔본 위의 OCR 층 등).
   final bool invisible;
+
+  /// PDFium이 읽은 글꼴 가족 이름(없으면 빈 문자열).
+  final String fontFamily;
+
+  /// 객체의 행렬. 글자는 e, f가 첫 글자의 기준선 시작점이고, a~d는 글자 크기를 뺀 방향·배율이다.
+  final Matrix matrix;
+
+  /// 채우기 색 0xAARRGGBB (글자색).
+  final int fillColor;
 }
 
 /// 편집 한 건. 객체 번호는 편집 **전** [PdfiumEditor.listObjects]의 번호다 (한 번에 여러 건을 줘도 밀리지 않는다).
@@ -135,7 +148,15 @@ List<PageObjectInfo> _list(({int doc, int page}) params) {
             : PageObjectKind.unknown;
         final box = arena<ffi.Float>(4);
         pdfium.FPDFPageObj_GetBounds(object, box, box + 1, box + 2, box + 3);
-        var text = '', fontName = '';
+        var text = '', fontName = '', family = '';
+        final m = arena<FS_MATRIX>();
+        final matrix = pdfium.FPDFPageObj_GetMatrix(object, m) != 0
+            ? (a: m.ref.a, b: m.ref.b, c: m.ref.c, d: m.ref.d, e: m.ref.e, f: m.ref.f)
+            : (a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0);
+        final rgba = arena<ffi.UnsignedInt>(4);
+        final fill = pdfium.FPDFPageObj_GetFillColor(object, rgba, rgba + 1, rgba + 2, rgba + 3) != 0
+            ? (rgba[3] << 24) | (rgba[0] << 16) | (rgba[1] << 8) | rgba[2]
+            : 0xFF000000;
         var embedded = false, invisible = false;
         var size = 0.0;
         if (kind == PageObjectKind.text) {
@@ -154,6 +175,12 @@ List<PageObjectInfo> _list(({int doc, int page}) params) {
               fontName = String.fromCharCodes(buffer.asTypedList(length - 1));
             }
             embedded = pdfium.FPDFFont_GetIsEmbedded(font) == 1;
+            final familyLength = pdfium.FPDFFont_GetFamilyName(font, ffi.nullptr, 0);
+            if (familyLength > 1) {
+              final buffer = arena<ffi.Uint8>(familyLength);
+              pdfium.FPDFFont_GetFamilyName(font, buffer.cast(), familyLength);
+              family = String.fromCharCodes(buffer.asTypedList(familyLength - 1));
+            }
           }
           final fontSize = arena<ffi.Float>();
           pdfium.FPDFTextObj_GetFontSize(object, fontSize);
@@ -173,6 +200,9 @@ List<PageObjectInfo> _list(({int doc, int page}) params) {
             fontEmbedded: embedded,
             fontSize: size,
             invisible: invisible,
+            fontFamily: family,
+            matrix: matrix,
+            fillColor: fill,
           ),
         );
       }
