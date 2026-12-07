@@ -125,7 +125,10 @@ PDFium FFI(`pdfium_dart`)로 `PdfiumAnnotations.add/read/remove`를 구현했다
 - 글꼴 갈아 끼우기는 되지만 맑은 고딕 전체가 들어가 7.6MB 늘었고, 새 객체는 그리는 순서가 맨 뒤로 간다.
 - 한 줄이 여러 객체로 쪼개져 있다(커닝: "quar"·"t"·"er"). 줄 편집은 조각을 묶어야 한다.
 - 폼 XObject 안의 글자(Edge의 투명도·그라디언트 문단)는 목록에 나오지 않아 고칠 수 없다.
-- 못 한 것: Word·한글이 만든 PDF(Word 자동화가 멈춤), 회전한 쪽, macOS·Linux, 다른 뷰어에서의 표시.
+- **Word가 만든 PDF(Microsoft 365, `SaveAs2` PDF): 원래 글꼴로 `FPDFText_SetText`를 하면 안 된다.** 같은 글자를 다시 써도 띄어쓰기가 □가 된다
+  (글꼴 2종의 글자 객체 12개 모두 화면이 달라짐). 원인: Word의 ToUnicode가 코드 0(.notdef)과 실제 공백 코드를 모두 U+0020으로 적는데 PDFium은 0을 고른다.
+  커닝 조정도 사라진다. **글자가 같게 읽혀도 깨진 것일 수 있으니 반드시 그려서 비교한다.** 글꼴 갈아 끼우기·그림 이동·삭제는 Word PDF에서도 다른 곳을 건드리지 않았다.
+- 못 한 것: 한글(HWP)이 만든 PDF, 회전한 쪽, macOS·Linux, 다른 뷰어에서의 표시.
 
 ## 보기 기능 (`lib/viewer/`)
 
