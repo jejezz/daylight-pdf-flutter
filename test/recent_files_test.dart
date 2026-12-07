@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:daylight_pdf/home/recent_files.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -13,7 +14,7 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   String file(String name) {
-    final f = File('${dir.path}/$name')..writeAsStringSync('x');
+    final f = File(p.join(dir.path, name))..writeAsStringSync('x');
     return f.path;
   }
 
@@ -92,7 +93,7 @@ void main() {
     test('a shallow folder is shown as is', () {
       expect(shortFolder('/Users/me/docs/a.pdf', home: '/nowhere'), '/Users/me/docs');
       expect(shortFolder('/a.pdf', home: '/nowhere'), '/');
-    });
+    }, skip: Platform.isWindows ? 'POSIX 경로를 전제한 시험' : false);
 
     test('the home folder becomes ~', () {
       expect(shortFolder('/Users/me/a.pdf', home: '/Users/me'), '~');
@@ -103,7 +104,7 @@ void main() {
     test('a deep folder keeps only its last two levels', () {
       expect(shortFolder('/Users/me/Documents/Work/2026/Reports/a.pdf', home: '/Users/me'), '…/2026/Reports');
       expect(shortFolder('/var/folders/hb/abc123/T/daylight/a.pdf', home: '/Users/me'), '…/T/daylight');
-    });
+    }, skip: Platform.isWindows ? 'POSIX 경로를 전제한 시험' : false);
 
     test('a sibling folder that merely starts with the home name is not shortened', () {
       expect(shortFolder('/Users/meow/a.pdf', home: '/Users/me'), '/Users/meow');

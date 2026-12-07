@@ -5,6 +5,7 @@ import 'package:daylight_pdf/convert/conversion_queue.dart';
 import 'package:daylight_pdf/convert/image_to_pdf.dart';
 import 'package:daylight_pdf/convert/output_paths.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:image/image.dart' as img;
 
 void main() {
@@ -62,9 +63,9 @@ void main() {
 
   test('uniquePath never overwrites an existing file', () {
     final first = write('a.pdf', [0]);
-    expect(uniquePath(first), '${dir.path}/a (1).pdf');
+    expect(uniquePath(first), p.join(dir.path, 'a (1).pdf'));
     write('a (1).pdf', [0]);
-    expect(uniquePath(first), '${dir.path}/a (2).pdf');
+    expect(uniquePath(first), p.join(dir.path, 'a (2).pdf'));
     expect(uniquePath('${dir.path}/new.pdf'), '${dir.path}/new.pdf');
   });
 
