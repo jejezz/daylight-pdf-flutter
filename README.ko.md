@@ -72,7 +72,7 @@ flutter run -d macos
 
 따로 설치할 것은 없습니다: PDFium은 `pdfrx`가 함께 가져옵니다. 단위 시험은 `flutter test`, 실제 PDF 엔진이 필요한 시험은 `integration_test/`에 있고 앱 안에서 한 파일씩 돕니다 (예: `flutter test integration_test/convert_test.dart -d macos`). 스크린샷은 `flutter test integration_test/readme_shots_test.dart -d macos` 다음에 `tool/readme/frame.py`와 `tool/readme/make_demo_gif.py`로 만듭니다.
 
-릴리스: `scripts/bump-version.sh patch` → 병합 → `vX.Y.Z` 태그. CI가 모든 플랫폼을 빌드해서 올립니다. 규칙: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
+릴리스: `scripts/bump-version.sh patch` → 병합 → `vX.Y.Z` 태그 푸시 → 지원하는 OS마다 태그에서 `scripts/package.sh --upload vX.Y.Z`(Windows는 Git Bash) → 모두 올린 뒤 `gh release edit vX.Y.Z --draft=false`로 초안을 게시합니다. 규칙: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 
 ## 크레딧
 

@@ -11,7 +11,7 @@
 # (the .desktop MimeType), so it appears under "Open With". Only --default-pdf
 # changes which app opens PDFs by default (xdg-mime, in ~/.config/mimeapps.list).
 #
-# Copied into the release tarball by .github/workflows/release.yml, which
+# Copied into the release tarball by scripts/package.sh, which
 # fills in @FILE_NAME@ and @APP_ID@. Nothing is written outside ~/.local.
 
 set -euo pipefail
