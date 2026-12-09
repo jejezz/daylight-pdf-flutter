@@ -72,7 +72,7 @@ flutter run -d macos
 
 Nothing else to install: PDFium is bundled by `pdfrx`. Run `flutter test` for the unit tests; the tests that need the real PDF engine live in `integration_test/` and run in the app, one file at a time (for example `flutter test integration_test/convert_test.dart -d macos`). Screenshots: `flutter test integration_test/readme_shots_test.dart -d macos`, then `tool/readme/frame.py` and `tool/readme/make_demo_gif.py`.
 
-Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z` — CI builds and publishes every platform. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
+Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z`; running `gh workflow run release.yml --ref vX.Y.Z -f publish=true` on that tag (Daylight Taskbench does it) builds and publishes every platform. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 
 ## Credits
 
