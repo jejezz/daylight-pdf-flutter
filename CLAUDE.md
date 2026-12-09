@@ -10,10 +10,6 @@ PDF 변환, 보기, 주석(메모 포함), 페이지 조작, 간단한 편집(�
 https://github.com/jejezz/application-release-templates/tree/main/conventions
 규약을 따른다. 이 앱에 적용된 규약 버전: conventions-v1
 
-데스크톱 릴리스는 로컬 방식(`scripts/package.sh`, conventions/workflow.md "로컬 방식")이다. 태그를 `main`에 푸시한 뒤 OS마다
-태그에서 `scripts/package.sh --upload vX.Y.Z`(Windows는 Git Bash), 모두 올린 뒤 `gh release edit vX.Y.Z --draft=false`.
-`scripts/package.sh`만 실행하면 `dist/`에 빌드만 한다(빌드 확인).
-
 - 식별자는 `art.zoomon.daylightpdf`, 표시 이름은 `Daylight PDF`다.
   `AppInfo.xcconfig`의 `PRODUCT_NAME`과 `lib/app_identity.dart`는 같게 둔다.
 - 버전은 `scripts/bump-version.sh`로 올리고, 병합된 `main`에 태그를 단다.
@@ -374,7 +370,7 @@ PDFium FFI(`pdfium_dart`)로 `PdfiumAnnotations.add/read/remove`를 구현했다
 
 - 운영체제에 등록하는 형식: PDF(보기 화면), PDF 호환 `.ai`·SVG·이미지(PNG/JPG/BMP/GIF/WebP/TIFF; 변환 화면). 홈에 끌어놓을 때와 같은 갈래(`openFiles`).
   목록은 네 곳을 같게 둔다: `isOpenableFile`, `installer/windows/app.iss`의 `[Registry]`, `macos/Runner/Info.plist`의 `CFBundleDocumentTypes`,
-  `scripts/package.sh`의 `DESKTOP_MIME_TYPES`(Linux `.desktop`의 `MimeType`).
+  `release.yml`이 만드는 Linux `.desktop`의 `MimeType`.
 - **앱이 스스로 기본 앱이 되지는 않는다** — 후보로만 등록하고 사용자가 고른다. Windows 10+는 설치 파일이 기본값을 바꾸지 못한다(설정 > 앱 > 기본 앱에 이름이 뜬다).
   macOS는 Finder "다음으로 열기 > 모두 변경"(PDF는 `LSHandlerRank` Default, 나머지 Alternate). Linux는 `install.sh --default-pdf`만 `xdg-mime`으로 PDF 기본 앱을 바꾼다.
 - **macOS에서 기본 앱을 코드로 바꾸는 API(`NSWorkspace.setDefaultApplication`)는 쓰지 않는다**: 같은 기능을 넣던 다른 앱의 릴리스 빌드가 Swift 시그니처 문제로 두 번 깨졌다.
@@ -386,7 +382,7 @@ PDFium FFI(`pdfium_dart`)로 `PdfiumAnnotations.add/read/remove`를 구현했다
   설정 앱 페이지 맨 위 "기본값 설정"은 이미지까지 모두 바꾸므로 PDF는 형식별로 고르라고 안내한다. macOS·Linux는 고르는 방법 한 문단. 시험: `test/default_app_section_test.dart`.
   실제 Windows 앱에서 화면·복사·미등록 알림을 확인했다. 설정 앱 문구("기본값 설정", 파일 형식 검색 칸)는 설치 후 실제 화면과 맞는지 아직 못 봤다.
 - 시험: `test/open_files_test.dart`, `test/incoming_files_test.dart`. Windows 릴리스 빌드에 PNG 인자를 넘겨 변환 화면이 뜨는 것을 확인했다.
-  **못 시험한 것**: macOS 빌드·Finder 열기(이 Windows에서 Swift를 컴파일하지 못함 — 태그 전에 Mac에서 `scripts/package.sh`로 macOS 빌드부터 확인), Inno Setup 컴파일과 설치 후 연결, Linux.
+  **못 시험한 것**: macOS 빌드·Finder 열기(이 Windows에서 Swift를 컴파일하지 못함 — 태그 전에 release 워크플로를 수동 실행해 macOS 빌드부터 확인), Inno Setup 컴파일과 설치 후 연결, Linux.
 
 ## 글꼴을 넣지 않은 한글 PDF (`third_party/pdfrx_engine/`, `lib/platform/pdf_fallback_fonts.dart`)
 
