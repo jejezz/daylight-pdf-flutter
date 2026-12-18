@@ -63,13 +63,13 @@ def paw(d: ImageDraw.ImageDraw, cx: float, cy: float, s: float, fill) -> None:
         ellipse(d, cx + dx * s, cy + dy * s, 4.5 * s, 6 * s, rot, fill)
 
 
-def draw_glyph() -> Image.Image:
+def draw_glyph(em: float = 46, text_y: float = 98) -> Image.Image:
     page = Image.new('RGBA', (SS, SS), (0, 0, 0, 0))
     d = ImageDraw.Draw(page)
     d.polygon(pts(24, 10, 114, 10, 156, 52, 156, 170, 24, 170), fill=RED)
     d.polygon(pts(114, 10, 114, 52, 156, 52), fill=RED_DARK)
-    f = font(round(42 * K * 0.74))  # 글자 높이를 SVG 시안(42px)에 맞춘 근사
-    d.text((90 * K, 106 * K), 'PDF', font=f, fill=WHITE, anchor='ms')
+    f = font(round(em * K))  # em: 글자 크기(180 단위 좌표). 대문자 높이는 약 0.72배
+    d.text((90 * K, text_y * K), 'PDF', font=f, fill=WHITE, anchor='ms')
     page = page.rotate(6, resample=Image.BICUBIC, center=(90 * K, 90 * K))  # 시안은 -6° (반시계)
 
     d = ImageDraw.Draw(page)
