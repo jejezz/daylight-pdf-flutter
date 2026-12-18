@@ -17,10 +17,11 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
 - 테마·언어는 `AppSettings`(키 `theme_mode`, `app_locale`)로 다룬다.
 - README는 `README.md`(영어)와 `README.ko.md`(한국어)를 같은 내용으로 유지하고
   `python3 tool/readme/check_readme.py`로 검사한다.
-- 아이콘은 고양이 + 소품 배지다. 소품은 `assets/icon/source_glyph.png`(지금은 임시 글리프),
-  설정은 `assets/icon/cat.json`(hue 0 고정: 기존 앱과 20° 이상 떨어짐)이고
-  `python3 tool/icon/generate_icons.py "$HOME/MyFiles/이미지/icons8-grinning-cat-1024.png"`로
-  다시 만든다. 고양이 원본은 저장소에 커밋하지 않는다. 손으로 고치지 않는다.
+- 아이콘은 붉은 문서 + 흰 "PDF" 글씨 + 오른쪽 아래 고양이 발자국 도장이다(2026-12-18에 고양이 + 소품 배지에서 바꿈).
+  규약의 고양이 아이콘 방식(`cat.json`·고양이 원본)은 이 앱에서 쓰지 않아 `cat.json`을 지웠다.
+  `python3 tool/icon/make_pdf_icon.py`가 그림을 직접 그려 `assets/icon/source_glyph.png`에 저장하고 `generate_icons.py`의 함수로 플랫폼별 아이콘을 만든다
+  (판은 크림색 단색, Windows·Linux는 판 없이 문서만). 손으로 고치지 않는다. 공통 파일 `generate_icons.py`는 건드리지 않는다.
+  이유: Windows는 PDF 파일 아이콘을 따로 못 바꿔 앱 아이콘이 곧 파일 아이콘이므로, 판 없는 문서 모양으로 했다.
 - **PDF 파일 아이콘(탐색기에서 PDF 파일에 보이는 것)은 따로 두지 않는다** — 포기했다(2026-12-04, 되돌린 커밋 `fc6c19f`·`fa06197`).
   ProgID `DefaultIcon`을 exe 리소스로 넣었지만, 이 PC(Windows 11)는 PDF 기본 앱으로 이 앱을 어떻게 고르든(연결 프로그램·설정 앱·다른 앱 거쳐 다시 고르기)
   `UserChoiceLatest`에 `pdf_auto_file`을 저장했고, 탐색기는 그 경우 exe 첫 아이콘(앱 아이콘)을 쓴다. 남은 기록 지우기, `SupportedTypes`에서 `.pdf` 빼기,
