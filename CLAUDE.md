@@ -257,7 +257,8 @@ PDFium FFI(`pdfium_dart`)로 `PdfiumAnnotations.add/read/remove`를 구현했다
 - **아직 데스크톱 모양 그대로인 것(다음 일)**: 폰 화면 재배치(사이드바·도구 줄), "쪽을 클릭해…" 같은 마우스 문구, 홈의 "끌어다 놓으세요", 인쇄·페이지 도구·변환 단추 숨기기,
   그리는 도구가 켜졌을 때 두 손가락 이동·확대, 펜 굵기, 선택 도구줄 위치(글자를 가린다), 저장 후 알림(내부 번호가 아닌 이름).
 - **주의**: `adb`는 기기가 둘 이상일 때 `-s <기기>`를 꼭 붙인다(실기기와 에뮬레이터). 에뮬레이터는 시작 직후 `offline`일 수 있다. 큰 APK(디버그 200MB)는 설치에 1~2분 걸린다.
-- 식별자는 `art.zoomon.daylightpdf`(Android `applicationId`·`namespace`), 표시 이름 `Daylight PDF`. 릴리스 서명·Play 트랙은 아직 구성하지 않았다.
+- 식별자는 `art.zoomon.daylightpdf`(Android `applicationId`·`namespace`), 표시 이름 `Daylight PDF`. 릴리스 서명은 `android/key.properties`(커밋하지 않음: `storeFile`·`storePassword`·`keyAlias`·`keyPassword`)가 있으면 그 키로, 없으면 디버그 키로 한다(`android/app/build.gradle.kts`). CI의 `build-android` 작업이 `ANDROID_KEYSTORE_BASE64`·`ANDROID_KEYSTORE_PASSWORD`·`ANDROID_KEY_ALIAS`·`ANDROID_KEY_PASSWORD` Secrets로 이 파일을 만들어 서명한 APK(`<FileName>-<version>-android.apk`)를 릴리스에 올린다. Play 트랙은 아직 구성하지 않았다.
+- **릴리스 APK가 시작하다 멈춘 적이 있다**(`NoSuchMethodError: SharedPreferencesApiRegistrar.getAll`): `shared_preferences_android` 2.5.0이 JNI로 찾는 Kotlin 클래스를 R8이 지우지 않게 하는 규칙을 빠뜨렸다(2.5.2에서 고침). 디버그 빌드는 줄이지 않아 드러나지 않는다. 2.5.4로 올린 뒤 에뮬레이터(Android 9)에서 릴리스 APK가 켜지는 것을 확인했다. JNI를 쓰는 플러그인을 올릴 때는 릴리스 APK로 시작을 확인한다.
 
 ## 모바일(Android 태블릿) 시작 화면과 파일 열기
 
