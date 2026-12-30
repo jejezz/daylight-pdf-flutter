@@ -15,7 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/drop_zone.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/tool_chip.dart';
-import '../window/focus_tint.dart';
+import '../window/app_bar_title.dart';
 import 'open_pdf.dart';
 import 'recent_files.dart';
 
@@ -206,8 +206,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     if (isMobilePlatform) return _mobile(l10n, theme);
     return Scaffold(
       appBar: AppBar(
-        flexibleSpace: const FocusTint(),
-        title: const Text(AppIdentity.displayName),
+        title: const AppBarTitle(),
         actions: [
           IconButton(
             tooltip: l10n.settingsTooltip,

@@ -21,7 +21,7 @@ import 'package:window_manager/window_manager.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  // 앱 바의 FocusTint가 window_manager를 부른다. 실제 앱은 main()에서 하는 초기화를 여기서도 한다.
+  // 화면이 window_manager를 부를 수 있다. 실제 앱은 main()에서 하는 초기화를 여기서도 한다.
   setUpAll(() => windowManager.ensureInitialized());
 
   testWidgets('edit tab: select, delete, rotate and reset pages of a real PDF', (tester) async {

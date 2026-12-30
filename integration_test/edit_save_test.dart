@@ -20,7 +20,7 @@ import 'raw_pdf.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  // 보기 화면의 앱 바(FocusTint)가 window_manager를 부른다.
+  // 보기 화면이 창 제목을 바꾸려고 window_manager를 부른다.
   setUpAll(() => windowManager.ensureInitialized());
 
   late Directory dir;
