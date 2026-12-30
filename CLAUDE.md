@@ -78,7 +78,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   `--new-window`면 창을 (32,32) 어긋나게 둔다. 띄우지 못하거나 모바일이면 이 창에서 `openPdf`로 보기 화면에 간다. 시험은 `newWindowLauncherForTest`로 프로세스를 띄우지 않는다.
   못 시험한 것: 실제로 새 프로세스를 띄우는 것(시험 앱이 또 떠 버린다), macOS·Linux.
   시험: `integration_test/spread_quality_test.dart`(공유 이미지 용량, 왼쪽/오른쪽 면이 실제로 그려지는지), `integration_test/edit_save_test.dart`(쪽 옮겨 저장: 다른 이름·같은 이름·열려 있는 파일, 보기 화면이 연 파일 덮어쓰기, [열기]).
-- 앱 바의 `FocusTint`가 `window_manager`를 부르므로, 통합 테스트에서 앱 바가 있는 화면을 띄울 때는
+- 보기 화면이 창 제목을 바꾸려고(`setWindowTitle`) `window_manager`를 부르므로, 통합 테스트에서 보기 화면을 띄울 때는
   `windowManager.ensureInitialized()`를 먼저 해야 한다(안 하면 플러그인이 앱을 죽인다).
 
 ## Windows 시작 속도와 Impeller (`windows/runner/main.cpp`, `tool/startup_ab.ps1`)
@@ -394,3 +394,7 @@ PDFium FFI(`pdfium_dart`)로 `PdfiumAnnotations.add/read/remove`를 구현했다
   내준다. 앱은 시작할 때 `installPdfFallbackFonts()`로 운영체제의 기본 한글 글꼴(Windows 맑은 고딕, macOS Apple SD Gothic Neo, Linux Noto CJK/나눔고딕, Android Noto CJK)만 쓴다. 한글 글꼴이 없는 시스템이면 대체하지 않는다(사용자도 한글을 못 읽는다).
   일본어·중국어 글꼴(charset 128/134/136)도 같은 원리로 같은 이유로 빠지지만 아직 대체 글꼴을 정하지 않았다.
 - 시험: `integration_test/korean_font_test.dart`(굴림 이름 PDF를 `raw_pdf.dart`의 `unembeddedKoreanPdf`로 만들어 글자 추출·렌더링 확인; 대체 글꼴을 빼면 실패). Windows에서만 돌렸다. macOS·Linux·Android 경로는 못 시험했다.
+
+## 제목 표시줄과 앱 바
+
+- 공통 규약 `conventions/title-bar.md` 적용(2026-12-30). OS가 그리는 제목 표시줄을 바로 아래 앱 바와 같은 색으로 잇고, 창 테두리는 구분선 색을 그 위에 섞어 그린다(`lib/window/title_bar_style.dart`, `windows/runner/title_bar.*`, `MainFlutterWindow.swift`의 `TitleBarStyle`). 제목은 숨기고 첫 화면 앱 바에 아이콘과 앱 이름을 둔다(`lib/window/app_bar_title.dart`). 보기 화면의 앱 바에는 파일 이름이 있고, 창 제목도 `● 파일 이름 - Daylight PDF`로 바뀐다(`lib/window/window_title.dart`). macOS는 **미확인**. `FocusTint`는 다시 넣지 않는다.

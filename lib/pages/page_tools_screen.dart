@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
-import '../window/focus_tint.dart';
 import 'edit_tab.dart';
 import 'merge_tab.dart';
 import 'split_tab.dart';
@@ -36,7 +35,6 @@ class _PageToolsScreenState extends State<PageToolsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        flexibleSpace: const FocusTint(),
         title: Text(l10n.pagesTitle),
         actions: const [SizedBox(width: AppSpacing.sm)],
       ),

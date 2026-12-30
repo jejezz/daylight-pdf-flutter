@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -30,7 +31,7 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/page_thumbnail.dart';
 import '../widgets/status_pill.dart';
-import '../window/focus_tint.dart';
+import '../window/window_title.dart';
 import 'annotation_panel.dart';
 import 'annotation_state.dart';
 import 'annotation_toolbar.dart';
@@ -131,6 +132,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   void initState() {
     super.initState();
     _annotations.addListener(_onToolChanged);
+    _syncWindowTitle();
     _loadNoteIcon();
     _loadSidebarWidth();
     _bookmarkStore.load(widget.path).then((pages) {
@@ -184,6 +186,7 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
     _edits.dispose();
     _editPreview.dispose();
     _annotations.dispose();
+    unawaited(setWindowTitle());
     super.dispose();
   }
 
@@ -323,7 +326,18 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
   bool get _editing => const {DrawTool.textBox, DrawTool.objects, DrawTool.editText}.contains(_annotations.tool);
 
   /// 편집 도구를 켜면 고쳐도 되는 문서인지 확인하고, 그림 편집을 벗어나면 선택을 푼다.
+  bool? _titleDirty;
+
+  /// 창 제목의 파일 이름과 저장 안 됨 표시. 알림이 잦으므로 바뀔 때만 보낸다.
+  void _syncWindowTitle() {
+    final dirty = _annotations.dirty;
+    if (dirty == _titleDirty) return;
+    _titleDirty = dirty;
+    unawaited(setWindowTitle(file: _name, dirty: dirty));
+  }
+
   void _onToolChanged() {
+    _syncWindowTitle();
     final tool = _annotations.tool;
     if (tool == _lastTool) return;
     _lastTool = tool;
@@ -792,7 +806,6 @@ class _ViewerScreenState extends State<ViewerScreen> implements SourceHolder {
             autofocus: true,
             child: Scaffold(
               appBar: AppBar(
-                flexibleSpace: const FocusTint(),
                 title: Text(_name, overflow: TextOverflow.ellipsis),
                 actions: [
                   ListenableBuilder(

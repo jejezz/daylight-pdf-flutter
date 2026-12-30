@@ -11,7 +11,6 @@ import '../widgets/drop_zone.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/tool_chip.dart';
-import '../window/focus_tint.dart';
 import 'ai_to_pdf.dart';
 import 'conversion_queue.dart';
 import 'error_text.dart';
@@ -209,7 +208,6 @@ class _ConvertScreenState extends State<ConvertScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        flexibleSpace: const FocusTint(),
         title: Text(l10n.convertTitle),
         actions: const [SizedBox(width: AppSpacing.sm)],
       ),
